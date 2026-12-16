@@ -1,0 +1,261 @@
+import os
+import json
+import sqlite3
+import hashlib
+import smtplib
+from email.message import EmailMessage
+from datetime import datetime
+from werkzeug.utils import secure_filename
+from flask import Flask, render_template, request, jsonify, send_from_directory
+from flask_sock import Sock
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = "mobil-sohbet-2026"
+app.config["UPLOAD_FOLDER"] = "uploads"
+os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+
+sock = Sock(app)
+bagli_istemciler = {}
+DB_NAME = "mesajlasma.db"
+
+def sifre_hash(sifre):
+    return hashlib.sha256(sifre.strip().encode("utf-8")).hexdigest()
+
+def db_baslat():
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("CREATE TABLE IF NOT EXISTS kullanicilar (id INTEGER PRIMARY KEY AUTOINCREMENT, kullanici_adi TEXT UNIQUE, sifre TEXT, gorunen_ad TEXT, unvan TEXT, kurtarma_kodu TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS odalar (id INTEGER PRIMARY KEY AUTOINCREMENT, oda_kodu TEXT UNIQUE, oda_adi TEXT, tur TEXT, gizli_sifre TEXT DEFAULT '')")
+    c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id INTEGER PRIMARY KEY AUTOINCREMENT, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
+    c.execute("INSERT OR IGNORE INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES ('genel', '📢 Genel Sohbet Odasi', 'genel', '')")
+    conn.commit()
+    conn.close()
+
+db_baslat()
+@app.route("/sw.js")
+def service_worker():
+    return send_from_directory("static", "sw.js", mimetype="application/javascript")
+
+@app.route("/")
+def ana_sayfa():
+    return render_template("index.html")
+
+@app.route("/uploads/<filename>")
+def dosya_indir(filename):
+    return send_from_directory(app.config["UPLOAD_FOLDER"], filename)
+
+@app.route("/api/kayit", methods=["POST"])
+def kayit():
+    d = request.json
+    kadi = d.get("kullanici_adi", "").strip().lower()
+    sifre = d.get("sifre", "").strip()
+    gorunen = d.get("gorunen_ad", "").strip() or kadi
+    unvan = d.get("unvan", "").strip()
+    kurtarma = d.get("kurtarma_kodu", "").strip() or "1234"
+    if not kadi or not sifre:
+        return jsonify({"ok": False, "mesaj": "Kullanici adi ve sifre zorunludur."})
+    try:
+        conn = sqlite3.connect(DB_NAME)
+        c = conn.cursor()
+        c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, gorunen_ad, unvan, kurtarma_kodu) VALUES (?, ?, ?, ?, ?)", (kadi, sifre_hash(sifre), gorunen, unvan, kurtarma))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": True, "mesaj": "Kayit basarili! Simdi giris yapabilirsiniz."})
+    except sqlite3.IntegrityError:
+        return jsonify({"ok": False, "mesaj": "Bu kullanici adi zaten alinmis."})
+
+@app.route("/api/giris", methods=["POST"])
+def giris():
+    d = request.json
+    kadi = d.get("kullanici_adi", "").strip().lower()
+    sifre = d.get("sifre", "").strip()
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE kullanici_adi=? AND sifre=?", (kadi, sifre_hash(sifre)))
+    kul = c.fetchone()
+    conn.close()
+    if kul:
+        return jsonify({"ok": True, "kullanici": {"kadi": kul[0], "gorunen_ad": kul[1], "unvan": kul[2] or ""}})
+    return jsonify({"ok": False, "mesaj": "Kullanici adi veya sifre hatali!"})
+
+@app.route("/api/sifre_yenile", methods=["POST"])
+def sifre_yenile():
+    d = request.json
+    kadi = d.get("kullanici_adi", "").strip().lower()
+    kurtarma = d.get("kurtarma_kodu", "").strip()
+    yeni_sifre = d.get("yeni_sifre", "").strip()
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT id FROM kullanicilar WHERE kullanici_adi=? AND kurtarma_kodu=?", (kadi, kurtarma))
+    if not c.fetchone():
+        conn.close()
+        return jsonify({"ok": False, "mesaj": "Kullanici adi veya kurtarma kodu eslesmedi!"})
+    c.execute("UPDATE kullanicilar SET sifre=? WHERE kullanici_adi=?", (sifre_hash(yeni_sifre), kadi))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "mesaj": "Sifreniz basariyla yenilendi!"})
+
+@app.route("/api/profil_guncelle", methods=["POST"])
+def profil_guncelle():
+    d = request.json
+    kadi = d.get("kullanici_adi", "")
+    gorunen = d.get("gorunen_ad", "").strip() or kadi
+    unvan = d.get("unvan", "").strip()
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("UPDATE kullanicilar SET gorunen_ad=?, unvan=? WHERE kullanici_adi=?", (gorunen, unvan, kadi))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "gorunen_ad": gorunen, "unvan": unvan})
+
+@app.route("/api/veriler", methods=["GET"])
+def veriler():
+    kadi = request.args.get("kadi", "")
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE kullanici_adi != ? ORDER BY gorunen_ad ASC", (kadi,))
+    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or ""} for r in c.fetchall()]
+    c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar ORDER BY id ASC")
+    odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"kisiler": kisiler, "odalar": odalar})
+
+@app.route("/api/oda_olustur", methods=["POST"])
+def oda_olustur():
+    d = request.json
+    adi = d.get("oda_adi", "").strip()
+    gizli_sifre = d.get("gizli_sifre", "").strip()
+    if not adi:
+        return jsonify({"ok": False, "mesaj": "Oda adi bos olamaz."})
+    kod = ("gizli_" if gizli_sifre else "grup_") + datetime.now().strftime("%Y%m%d%H%M%S")
+    tur = "gizli" if gizli_sifre else "grup"
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (?, ?, ?, ?)", (kod, adi, tur, sifre_hash(gizli_sifre) if gizli_sifre else ""))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "oda_kodu": kod, "oda_adi": adi, "tur": tur, "kilitli": bool(gizli_sifre)})
+
+@app.route("/api/oda_dogrula", methods=["POST"])
+def oda_dogrula():
+    d = request.json
+    kod = d.get("oda_kodu", "")
+    girilen = d.get("sifre", "").strip()
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT gizli_sifre FROM odalar WHERE oda_kodu=?", (kod,))
+    row = c.fetchone()
+    conn.close()
+    if row and (row[0] == "" or row[0] == sifre_hash(girilen)):
+        return jsonify({"ok": True})
+    return jsonify({"ok": False, "mesaj": "Gizli sohbet parolasi yanlis!"})
+
+@app.route("/api/mesajlar/<oda_kodu>")
+def oda_mesajlari(oda_kodu):
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih FROM mesajlar WHERE oda_kodu=? ORDER BY id ASC LIMIT 200", (oda_kodu,))
+    liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6]} for r in c.fetchall()]
+    conn.close()
+    return jsonify(liste)
+
+@app.route("/api/dosya_yukle", methods=["POST"])
+def dosya_yukle():
+    if "dosya" not in request.files:
+        return jsonify({"ok": False})
+    f = request.files["dosya"]
+    if not f.filename:
+        return jsonify({"ok": False})
+    guvenli_ad = datetime.now().strftime("%Y%m%d_%H%M%S_") + secure_filename(f.filename)
+    f.save(os.path.join(app.config["UPLOAD_FOLDER"], guvenli_ad))
+    return jsonify({"ok": True, "dosya_adi": f.filename, "dosya_yolu": f"/uploads/{guvenli_ad}"})
+
+@app.route("/api/smtp_kaydet", methods=["POST"])
+def smtp_kaydet():
+    d = request.json
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    for k in ["smtp_kul", "smtp_sif", "smtp_srv", "smtp_prt"]:
+        if k in d:
+            c.execute("INSERT OR REPLACE INTO ayarlar (anahtar, deger) VALUES (?, ?)", (k, str(d[k]).strip()))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "mesaj": "E-posta sunucu ayarlari kaydedildi."})
+
+@app.route("/api/eposta_gonder", methods=["POST"])
+def eposta_gonder():
+    d = request.json
+    alici = d.get("alici", "").strip()
+    konu = d.get("konu", "Sohbet Paylasimi")
+    icerik = d.get("icerik", "")
+    dosya_yolu = d.get("dosya_yolu", "")
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT anahtar, deger FROM ayarlar")
+    ayar = dict(c.fetchall())
+    conn.close()
+    smtp_kul = ayar.get("smtp_kul", "")
+    smtp_sif = ayar.get("smtp_sif", "")
+    smtp_srv = ayar.get("smtp_srv", "https://gmail.com")
+    smtp_prt = int(ayar.get("smtp_prt", "587"))
+    if not smtp_kul or not smtp_sif:
+        return jsonify({"ok": False, "mesaj": "Once Ayarlar menusunden Gonderici E-Posta (SMTP) bilgilerini kaydedin."})
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = konu
+        msg["From"] = smtp_kul
+        msg["To"] = alici
+        msg.set_content(icerik or "Ekli dosya sohbet uygulamasindan gonderilmistir.")
+        if dosya_yolu:
+            tam_yol = os.path.join(app.config["UPLOAD_FOLDER"], os.path.basename(dosya_yolu))
+            if os.path.exists(tam_yol):
+                with open(tam_yol, "rb") as fp:
+                    msg.add_attachment(fp.read(), maintype="application", subtype="octet-stream", filename=os.path.basename(tam_yol))
+        with smtplib.SMTP(smtp_srv, smtp_prt) as srv:
+            srv.starttls()
+            srv.login(smtp_kul, smtp_sif)
+            srv.send_message(msg)
+        return jsonify({"ok": True, "mesaj": f"E-posta {alici} adresine gonderildi!"})
+    except Exception as e:
+        return jsonify({"ok": False, "mesaj": f"E-posta hatasi: {e}"})
+
+@sock.route("/ws")
+def websocket_baglanti(ws):
+    bagli_istemciler[ws] = None
+    try:
+        while True:
+            ham = ws.receive()
+            if not ham:
+                break
+            veri = json.loads(ham)
+            if veri.get("tip") == "katil":
+                bagli_istemciler[ws] = veri.get("oda_kodu")
+            elif veri.get("tip") == "mesaj":
+                oda = veri["oda_kodu"]
+                kadi = veri["kadi"]
+                etiket = veri["etiket"]
+                icerik = veri.get("icerik", "").strip()
+                dosya_adi = veri.get("dosya_adi", "")
+                dosya_yolu = veri.get("dosya_yolu", "")
+                tarih = datetime.now().strftime("%d.%m.%Y %H:%M")
+                conn = sqlite3.connect(DB_NAME)
+                c = conn.cursor()
+                c.execute("INSERT INTO mesajlar (oda_kodu, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih) VALUES (?, ?, ?, ?, ?, ?, ?)", (oda, kadi, etiket, icerik, dosya_adi, dosya_yolu, tarih))
+                mid = c.lastrowid
+                conn.commit()
+                conn.close()
+                paket = json.dumps({"id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
+                for istemci, istemci_odasi in list(bagli_istemciler.items()):
+                    if istemci_odasi == oda:
+                        try:
+                            istemci.send(paket)
+                        except Exception:
+                            pass
+    finally:
+        bagli_istemciler.pop(ws, None)
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
+

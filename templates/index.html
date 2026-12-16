@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Mobil Sohbet</title>
+<link rel="manifest" href="/static/manifest.json">
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  body { margin: 0; background: #ece5dd; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  .gizli { display: none !important; }
+  #giris-ekrani { background: #075e54; color: #fff; height: 100dvh; display: flex; flex-direction: column; justify-content: center; padding: 24px; }
+  .kart { background: #fff; color: #222; border-radius: 14px; padding: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+  input { width: 100%; padding: 11px; margin: 6px 0; border: 1px solid #ccc; border-radius: 8px; font-size: 15px; }
+  button { width: 100%; padding: 12px; border: none; border-radius: 8px; background: #128c7e; color: #fff; font-weight: bold; font-size: 15px; cursor: pointer; margin-top: 6px; }
+  button.ikincil { background: #eef2f5; color: #075e54; }
+  .ust-bar { background: #075e54; color: #fff; padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; font-weight: bold; }
+  .ust-bar button { width: auto; padding: 6px 10px; margin: 0 0 0 6px; font-size: 13px; background: #128c7e; }
+  #liste-alani { flex: 1; overflow-y: auto; background: #fff; }
+  .sekme-bar { display: flex; background: #075e54; }
+  .sekme { flex: 1; text-align: center; padding: 10px; color: #b2dfdb; font-weight: bold; border-bottom: 3px solid transparent; cursor: pointer; }
+  .sekme.aktif { color: #fff; border-bottom-color: #25d366; }
+  .oge { padding: 14px 16px; border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; cursor: pointer; }
+  #sohbet-alani { flex: 1; display: flex; flex-direction: column; height: 100dvh; }
+  #mesajlar { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  .balon { max-width: 80%; padding: 9px 12px; border-radius: 12px; background: #fff; align-self: flex-start; box-shadow: 0 1px 2px rgba(0,0,0,0.12); word-wrap: break-word; }
+  .balon.ben { background: #dcf8c6; align-self: flex-end; }
+  .balon .kim { font-size: 11px; font-weight: bold; color: #075e54; margin-bottom: 3px; }
+  .balon .alt { font-size: 10px; color: #777; text-align: right; margin-top: 4px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .mail-btn { color: #1f4e78; text-decoration: underline; cursor: pointer; font-weight: bold; }
+  .balon img { max-width: 100%; border-radius: 8px; margin-top: 5px; display: block; }
+  .alt-yaz { background: #f0f0f0; padding: 8px; display: flex; gap: 6px; align-items: center; }
+  .alt-yaz input[type="text"] { margin: 0; border-radius: 20px; padding: 10px 14px; }
+  .alt-yaz button { width: auto; border-radius: 50%; padding: 10px 14px; margin: 0; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 99; }
+</style>
+</head>
+<body>
+
+<div id="giris-ekrani">
+  <h2 style="text-align:center; margin-bottom:14px;">💬 Mobil Mesajlasma</h2>
+  <div id="form-giris" class="kart">
+    <input type="text" id="g-kadi" placeholder="Kullanici Adi">
+    <input type="password" id="g-sifre" placeholder="Sifre">
+    <label style="font-size:13px; display:flex; align-items:center; gap:6px; margin:6px 0;">
+      <input type="checkbox" id="g-hatirla" style="width:auto;" checked> Beni Hatirla
+    </label>
+    <button onclick="girisYap()">Giris Yap</button>
+    <button class="ikincil" onclick="formGoster('form-kayit')">Yeni Hesap Olustur</button>
+    <button class="ikincil" onclick="formGoster('form-yenile')">Sifremi Unuttum / Yenile</button>
+  </div>
+
+  <div id="form-kayit" class="kart gizli">
+    <h3 style="margin-top:0;">Yeni Kullanici Kaydi</h3>
+    <input type="text" id="k-kadi" placeholder="Kullanici Adi (giris icin)">
+    <input type="password" id="k-sifre" placeholder="Sifre">
+    <input type="text" id="k-ad" placeholder="Sohbette Gorunecek Isim">
+    <input type="text" id="k-unvan" placeholder="Unvan / Gorev (Istege bagli)">
+    <input type="text" id="k-kurtarma" placeholder="Sifre Kurtarma Kodu (Orn: 1923)">
+    <button onclick="kayitOl()">Kaydi Tamamla</button>
+    <button class="ikincil" onclick="formGoster('form-giris')">Geri Don</button>
+  </div>
+
+  <div id="form-yenile" class="kart gizli">
+    <h3 style="margin-top:0;">Sifre Yenileme</h3>
+    <input type="text" id="y-kadi" placeholder="Kullanici Adiniz">
+    <input type="text" id="y-kurtarma" placeholder="Kurtarma Kodunuz">
+    <input type="password" id="y-sifre" placeholder="Yeni Sifreniz">
+    <button onclick="sifreYenile()">Sifreyi Guncelle</button>
+    <button class="ikincil" onclick="formGoster('form-giris')">Geri Don</button>
+  </div>
+</div>
+
+<div id="ana-ekran" class="gizli" style="display:flex; flex-direction:column; height:100dvh;">
+  <div class="ust-bar">
+    <span id="ust-kimlik">Sohbetler</span>
+    <div>
+      <button onclick="odaModalAc()">+ Oda/Gizli</button>
+      <button onclick="ayarModalAc()">⚙️</button>
+      <button onclick="cikisYap()">Cikis</button>
+    </div>
+  </div>
+  <div class="sekme-bar">
+    <div id="tab-odalar" class="sekme aktif" onclick="sekmeSec('odalar')">Odalar & Gruplar</div>
+    <div id="tab-kisiler" class="sekme" onclick="sekmeSec('kisiler')">Kisiler (Ozel)</div>
+  </div>
+  <div id="liste-alani"></div>
+</div>
+
+<div id="sohbet-alani" class="gizli">
+  <div class="ust-bar">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button onclick="listeyeDon()" style="margin:0;">←</button>
+      <span id="sohbet-baslik">Oda</span>
+    </div>
+  </div>
+  <div id="mesajlar"></div>
+  <div class="alt-yaz">
+    <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder()">
+    <button onclick="document.getElementById('dosya-sec').click()" style="background:#555;">📎</button>
+    <input type="text" id="mesaj-input" placeholder="Mesaj yazin..." onkeypress="if(event.key==='Enter') mesajGonder()">
+    <button onclick="mesajGonder()">➤</button>
+  </div>
+</div>
+
+<div id="modal-oda" class="modal gizli">
+  <div class="kart" style="width:100%; max-width:360px;">
+    <h3 style="margin-top:0;">Yeni Sohbet Odasi</h3>
+    <input type="text" id="yeni-oda-adi" placeholder="Grup / Oda Adi">
+    <input type="password" id="yeni-oda-sifre" placeholder="Gizli Sohbet Parolasi (Bos=Normal Grup)">
+    <button onclick="odaOlustur()">Olustur</button>
+    <button class="ikincil" onclick="document.getElementById('modal-oda').classList.add('gizli')">Iptal</button>
+  </div>
+</div>
+
+<div id="modal-ayar" class="modal gizli">
+  <div class="kart" style="width:100%; max-width:380px; max-height:90dvh; overflow-y:auto;">
+    <h3 style="margin-top:0;">Profil & E-Posta Ayarlari</h3>
+    <input type="text" id="p-ad" placeholder="Gorunen Isim">
+    <input type="text" id="p-unvan" placeholder="Unvan / Gorev (Istege bagli)">
+    <button onclick="profilKaydet()">Profili Kaydet</button>
+    <hr>
+    <h4 style="margin:6px 0;">E-Posta Gonderim (SMTP)</h4>
+    <input type="text" id="s-kul" placeholder="Gonderici E-Posta (Gmail/Hotmail)">
+    <input type="password" id="s-sif" placeholder="Uygulama Sifresi">
+    <input type="text" id="s-srv" value="https://gmail.com" placeholder="SMTP Sunucu">
+    <input type="text" id="s-prt" value="587" placeholder="Port (587)">
+    <button onclick="smtpKaydet()">E-Posta Ayarini Kaydet</button>
+    <button class="ikincil" onclick="document.getElementById('modal-ayar').classList.add('gizli')">Kapat</button>
+  </div>
+</div>
+
+<script>
+let ws = null;
+function wsBaglan() {
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  ws = new WebSocket(`${proto}//${location.host}/ws`);
+  ws.onopen = () => {
+    if (aktifOda) ws.send(JSON.stringify({tip: "katil", oda_kodu: aktifOda}));
+  };
+  ws.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.oda_kodu === aktifOda) mesajCiz(m);
+  };
+  ws.onclose = () => setTimeout(wsBaglan, 2000);
+}
+wsBaglan();
+
+let aktifKul = null;
+let aktifOda = null;
+
+window.onload = () => {
+  const kayitli = localStorage.getItem("hatirlanan_kul");
+  if (kayitli) {
+    aktifKul = JSON.parse(kayitli);
+    anaEkraniAc();
+  }
+};
+
+function formGoster(id) {
+  ["form-giris", "form-kayit", "form-yenile"].forEach(f => document.getElementById(f).classList.add("gizli"));
+  document.getElementById(id).classList.remove("gizli");
+}
+
+async function kayitOl() {
+  const res = await fetch("/api/kayit", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      kullanici_adi: document.getElementById("k-kadi").value,
+      sifre: document.getElementById("k-sifre").value,
+      gorunen_ad: document.getElementById("k-ad").value,
+      unvan: document.getElementById("k-unvan").value,
+      kurtarma_kodu: document.getElementById("k-kurtarma").value
+    })
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+  if (d.ok) formGoster("form-giris");
+}
+
+async function girisYap() {
+  const res = await fetch("/api/giris", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      kullanici_adi: document.getElementById("g-kadi").value,
+      sifre: document.getElementById("g-sifre").value
+    })
+  });
+  const d = await res.json();
+  if (!d.ok) return alert(d.mesaj);
+  aktifKul = d.kullanici;
+  if (document.getElementById("g-hatirla").checked) {
+    localStorage.setItem("hatirlanan_kul", JSON.stringify(aktifKul));
+  }
+  anaEkraniAc();
+}
+
+async function sifreYenile() {
+  const res = await fetch("/api/sifre_yenile", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      kullanici_adi: document.getElementById("y-kadi").value,
+      kurtarma_kodu: document.getElementById("y-kurtarma").value,
+      yeni_sifre: document.getElementById("y-sifre").value
+    })
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+  if (d.ok) formGoster("form-giris");
+}
+
+function cikisYap() {
+  localStorage.removeItem("hatirlanan_kul");
+  location.reload();
+}
+
+let tumVeri = {odalar: [], kisiler: []};
+async function anaEkraniAc() {
+  document.getElementById("giris-ekrani").classList.add("gizli");
+  document.getElementById("sohbet-alani").classList.add("gizli");
+  document.getElementById("ana-ekran").classList.remove("gizli");
+  const unvanYazi = aktifKul.unvan ? ` (${aktifKul.unvan})` : "";
+  document.getElementById("ust-kimlik").innerText = aktifKul.gorunen_ad + unvanYazi;
+  const res = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
+  tumVeri = await res.json();
+  sekmeSec("odalar");
+}
+
+function sekmeSec(tur) {
+  document.getElementById("tab-odalar").classList.toggle("aktif", tur === "odalar");
+  document.getElementById("tab-kisiler").classList.toggle("aktif", tur === "kisiler");
+  const alan = document.getElementById("liste-alani");
+  alan.innerHTML = "";
+  if (tur === "odalar") {
+    tumVeri.odalar.forEach(o => {
+      const kilit = o.kilitli ? "🔒 " : "";
+      alan.innerHTML += `<div class="oge" onclick="odayaGir('${o.oda_kodu}', '${o.oda_adi}', ${o.kilitli})"><span>${kilit}${o.oda_adi}</span><span>›</span></div>`;
+    });
+  } else {
+    tumVeri.kisiler.forEach(k => {
+      const ozelKod = "dm_" + [aktifKul.kadi, k.kadi].sort().join("_");
+      const unv = k.unvan ? ` - ${k.unvan}` : "";
+      alan.innerHTML += `<div class="oge" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)"><span>👤 ${k.gorunen_ad}${unv}</span><span>›</span></div>`;
+    });
+  }
+}
+
+async function odayaGir(kod, ad, kilitli) {
+  if (kilitli) {
+    const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
+    if (p === null) return;
+    const r = await fetch("/api/oda_dogrula", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({oda_kodu: kod, sifre: p})
+    });
+    const d = await r.json();
+    if (!d.ok) return alert(d.mesaj);
+  }
+  aktifOda = kod;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({tip: "katil", oda_kodu: kod}));
+  }
+  document.getElementById("ana-ekran").classList.add("gizli");
+  document.getElementById("sohbet-alani").classList.remove("gizli");
+  document.getElementById("sohbet-baslik").innerText = ad;
+  const res = await fetch(`/api/mesajlar/${kod}`);
+  const liste = await res.json();
+  const kutu = document.getElementById("mesajlar");
+  kutu.innerHTML = "";
+  liste.forEach(mesajCiz);
+}
+
+function listeyeDon() {
+  aktifOda = null;
+  anaEkraniAc();
+}
+
+function mesajCiz(m) {
+  const kutu = document.getElementById("mesajlar");
+  const benMi = m.kadi === aktifKul.kadi;
+  let ekHtml = "";
+  if (m.dosya_yolu) {
+    const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_adi);
+    ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📄 ${m.dosya_adi}</a></div>`;
+  }
+  const mailVeri = encodeURIComponent(JSON.stringify({icerik: m.icerik, dosya_yolu: m.dosya_yolu, etiket: m.etiket}));
+  kutu.innerHTML += `<div class="balon ${benMi ? 'ben' : ''}"><div class="kim">${m.etiket}</div><div>${m.icerik || ""}</div>${ekHtml}<div class="alt"><span class="mail-btn" onclick="epostaAt('${mailVeri}')">✉️ E-Posta</span><span>${m.tarih}</span></div></div>`;
+  kutu.scrollTop = kutu.scrollHeight;
+}
+
+function mesajGonder(dosyaAdi = "", dosyaYolu = "") {
+  const inp = document.getElementById("mesaj-input");
+  const metin = inp.value.trim();
+  if (!metin && !dosyaYolu) return;
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: metin, dosya_adi: dosyaAdi, dosya_yolu: dosyaYolu}));
+  }
+  inp.value = "";
+}
+
+async function dosyaGonder() {
+  const f = document.getElementById("dosya-sec").files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append("dosya", f);
+  const res = await fetch("/api/dosya_yukle", {method: "POST", body: fd});
+  const d = await res.json();
+  if (d.ok) mesajGonder(d.dosya_adi, d.dosya_yolu);
+}
+
+async function epostaAt(veriStr) {
+  const v = JSON.parse(decodeURIComponent(veriStr));
+  const alici = prompt("Gonderilecek E-Posta Adresi:");
+  if (!alici) return;
+  const res = await fetch("/api/eposta_gonder", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({alici: alici, konu: `Sohbet Paylasimi - ${v.etiket}`, icerik: `${v.etiket}:\n${v.icerik}`, dosya_yolu: v.dosya_yolu})
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+}
+
+socket.on("yeni_mesaj", (m) => {
+  if (m.oda_kodu === aktifOda) mesajCiz(m);
+});
+
+function odaModalAc() { document.getElementById("modal-oda").classList.remove("gizli"); }
+async function odaOlustur() {
+  const res = await fetch("/api/oda_olustur", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({oda_adi: document.getElementById("yeni-oda-adi").value, gizli_sifre: document.getElementById("yeni-oda-sifre").value})
+  });
+  const d = await res.json();
+  if (!d.ok) return alert(d.mesaj);
+  document.getElementById("modal-oda").classList.add("gizli");
+  anaEkraniAc();
+}
+
+function ayarModalAc() {
+  document.getElementById("p-ad").value = aktifKul.gorunen_ad;
+  document.getElementById("p-unvan").value = aktifKul.unvan;
+  document.getElementById("modal-ayar").classList.remove("gizli");
+}
+
+async function profilKaydet() {
+  const res = await fetch("/api/profil_guncelle", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({kullanici_adi: aktifKul.kadi, gorunen_ad: document.getElementById("p-ad").value, unvan: document.getElementById("p-unvan").value})
+  });
+  const d = await res.json();
+  aktifKul.gorunen_ad = d.gorunen_ad;
+  aktifKul.unvan = d.unvan;
+  localStorage.setItem("hatirlanan_kul", JSON.stringify(aktifKul));
+  alert("Profil guncellendi!");
+  anaEkraniAc();
+}
+
+async function smtpKaydet() {
+  const res = await fetch("/api/smtp_kaydet", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({smtp_kul: document.getElementById("s-kul").value, smtp_sif: document.getElementById("s-sif").value, smtp_srv: document.getElementById("s-srv").value, smtp_prt: document.getElementById("s-prt").value})
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+}
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+</script>
+</body>
+</html>
