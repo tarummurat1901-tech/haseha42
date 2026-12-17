@@ -1,6 +1,6 @@
 {
-  "name": "Mobil Sohbet",
-  "short_name": "Sohbet",
+  "name": "Haseha Chat",
+  "short_name": "Haseha Chat",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#075e54",
@@ -9,7 +9,8 @@
     {
       "src": "/static/ikon.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
