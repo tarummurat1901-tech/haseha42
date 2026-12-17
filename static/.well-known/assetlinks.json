@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.onrender.haseha42_1.twa",
+        "sha256_cert_fingerprints": ["4D:BD:7E:2C:6A:1C:B7:42:D5:4A:2A:A9:2F:76:F6:F7:CA:A3:8B:8C:4E:51:25:CA:4A:B0:59:60:72:0C:39:DA"]
+      }
+    }]
