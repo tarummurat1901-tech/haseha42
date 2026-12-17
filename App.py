@@ -254,7 +254,9 @@ def websocket_baglanti(ws):
                             pass
     finally:
         bagli_istemciler.pop(ws, None)
-
+@app.route('/.well-known/assetlinks.json')
+def assetlinks():
+    return app.send_static_file('.well-known/assetlinks.json')
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
