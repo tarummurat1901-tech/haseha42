@@ -1,8 +1,8 @@
 [{
-      "relation": ["delegate_permission/common.handle_all_urls"],
-      "target": {
-        "namespace": "android_app",
-        "package_name": "com.onrender.haseha42_1.twa",
-        "sha256_cert_fingerprints": ["21:27:DB:01:C8:3F:A8:AC:51:02:8B:93:72:42:8B:BD:EC:A9:EB:A5:D0:E7:07:6F:A8:1E:C6:75:E9:43:7F:B9"]
-      }
-    }]
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.onrender.haseha42_1.twa",
+    "sha256_cert_fingerprints": ["21:27:DB:01:CB:3F:A8:AC:51:02:88:93:72:42:BB:BD:EC:A9:EB:A5:DB:E7:07:6F:AB:1E:C6:75:E9:43:7F:88"]
+  }
+}]
