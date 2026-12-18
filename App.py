@@ -254,9 +254,19 @@ def websocket_baglanti(ws):
                             pass
     finally:
         bagli_istemciler.pop(ws, None)
-@app.route('/.well-known/assetlinks.json')
-def assetlinks():
-    return app.send_static_file('.well-known/assetlinks.json')
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.onrender.haseha42_1.twa",
+      "sha256_cert_fingerprints": [
+        "A1:E6:CA:40:06:3A:4D:D5:77:23:2D:F8:54:D6:38:00:D8:01:B5:67:2A:5E:2D:65:77:92:1C:59:EE:2B:1A:6C"
+      ]
+    }
+  }
+]
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
