@@ -210,3 +210,129 @@ def oda_mesajlari(oda_kodu):
     liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6]} for r in c.fetchall()]
     conn.close()
     return jsonify(liste)
+
+@app.route("/api/mesaj_sil", methods=["POST"])
+def mesaj_sil():
+    d = request.json
+    mid = d.get("id")
+    oda = d.get("oda_kodu", "")
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("DELETE FROM mesajlar WHERE id=%s", (mid,))
+    conn.commit()
+    conn.close()
+    paket = json.dumps({"tip": "mesaj_silindi", "id": mid, "oda_kodu": oda})
+    for istemci, istemci_odasi in list(bagli_istemciler.items()):
+        if istemci_odasi == oda:
+            try:
+                istemci.send(paket)
+            except Exception:
+                pass
+    return jsonify({"ok": True})
+
+@app.route("/api/dosya_yukle", methods=["POST"])
+def dosya_yukle():
+    if "dosya" not in request.files:
+        return jsonify({"ok": False})
+    f = request.files["dosya"]
+    if not f.filename:
+        return jsonify({"ok": False})
+    guvenli_ad = datetime.now().strftime("%Y%m%d_%H%M%S_") + secure_filename(f.filename)
+    f.save(os.path.join(app.config["UPLOAD_FOLDER"], guvenli_ad))
+    return jsonify({"ok": True, "dosya_adi": f.filename, "dosya_yolu": f"/uploads/{guvenli_ad}"})
+
+@app.route("/api/smtp_kaydet", methods=["POST"])
+def smtp_kaydet():
+    d = request.json
+    conn = db_baglan()
+    c = conn.cursor()
+    for k in ["smtp_kul", "smtp_sif", "smtp_srv", "smtp_prt"]:
+        if k in d:
+            c.execute("INSERT INTO ayarlar (anahtar, deger) VALUES (%s, %s) ON CONFLICT (anahtar) DO UPDATE SET deger = EXCLUDED.deger", (k, str(d[k]).strip()))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "mesaj": "E-posta sunucu ayarlari kaydedildi."})
+
+@app.route("/api/eposta_gonder", methods=["POST"])
+def eposta_gonder():
+    d = request.json
+    alici = d.get("alici", "").strip()
+    konu = d.get("konu", "Sohbet Paylasimi")
+    icerik = d.get("icerik", "")
+    dosya_yolu = d.get("dosya_yolu", "")
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT anahtar, deger FROM ayarlar")
+    ayar = dict(c.fetchall())
+    conn.close()
+    smtp_kul = ayar.get("smtp_kul", "")
+    smtp_sif = ayar.get("smtp_sif", "")
+    smtp_srv = ayar.get("smtp_srv", "https://gmail.com")
+    smtp_prt = int(ayar.get("smtp_prt", "587"))
+    if not smtp_kul or not smtp_sif:
+        return jsonify({"ok": False, "mesaj": "Once Ayarlar menusunden Gonderici E-Posta (SMTP) bilgilerini kaydedin."})
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = konu
+        msg["From"] = smtp_kul
+        msg["To"] = alici
+        msg.set_content(icerik or "Ekli dosya sohbet uygulamasindan gonderilmistir.")
+        if dosya_yolu:
+            tam_yol = os.path.join(app.config["UPLOAD_FOLDER"], os.path.basename(dosya_yolu))
+            if os.path.exists(tam_yol):
+                with open(tam_yol, "rb") as fp:
+                    msg.add_attachment(fp.read(), maintype="application", subtype="octet-stream", filename=os.path.basename(tam_yol))
+        with smtplib.SMTP(smtp_srv, smtp_prt) as srv:
+            srv.starttls()
+            srv.login(smtp_kul, smtp_sif)
+            srv.send_message(msg)
+        return jsonify({"ok": True, "mesaj": f"E-posta {alici} adresine gonderildi!"})
+    except Exception as e:
+        return jsonify({"ok": False, "mesaj": f"E-posta hatasi: {e}"})
+
+@sock.route("/ws")
+def websocket_baglanti(ws):
+    bagli_istemciler[ws] = None
+    try:
+        while True:
+            ham = ws.receive()
+            if not ham:
+                break
+            veri = json.loads(ham)
+            if veri.get("tip") == "katil":
+                bagli_istemciler[ws] = veri.get("oda_kodu")
+            elif veri.get("tip") == "mesaj":
+                oda = veri["oda_kodu"]
+                kadi = veri["kadi"]
+                etiket = veri["etiket"]
+                icerik = veri.get("icerik", "").strip()
+                dosya_adi = veri.get("dosya_adi", "")
+                dosya_yolu = veri.get("dosya_yolu", "")
+                tarih = datetime.now().strftime("%d.%m.%Y %H:%M")
+                conn = db_baglan()
+                c = conn.cursor()
+                c.execute("INSERT INTO mesajlar (oda_kodu, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id", (oda, kadi, etiket, icerik, dosya_adi, dosya_yolu, tarih))
+                mid = c.fetchone()[0]
+                conn.commit()
+                conn.close()
+                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
+                for istemci, istemci_odasi in list(bagli_istemciler.items()):
+                    if istemci_odasi == oda:
+                        try:
+                            istemci.send(paket)
+                        except Exception:
+                            pass
+    finally:
+        bagli_istemciler.pop(ws, None)
+
+@app.route('/.well-known/assetlinks.json')
+def assetlinks():
+    return app.response_class(
+        response='[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "com.onrender.haseha42_1.twa", "sha256_cert_fingerprints": ["21:27:DB:01:CB:3F:A8:AC:51:02:88:93:72:42:BB:BD:EC:A9:EB:A5:DB:E7:07:6F:AB:1E:C6:75:E9:43:7F:88"]}}]',
+        status=200,
+        mimetype='application/json'
+    )
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
