@@ -179,14 +179,15 @@ def oda_sil():
     d = request.json
     kod = d.get("oda_kodu", "")
     if not kod or kod == "genel":
-        return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari silebilirsiniz."})
+        return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari basili tutarak silebilirsiniz."})
     conn = db_baglan()
     c = conn.cursor()
     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
-    c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
+    if not kod.startswith("ozel_"):
+        c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "mesaj": "Sohbet odasi ve gecmisi silindi."})
+    return jsonify({"ok": True, "mesaj": "Sohbet icerigi ve gecmisi kalici olarak silindi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
 def oda_dogrula():
