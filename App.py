@@ -326,7 +326,7 @@ def websocket_baglanti(ws):
                 conn.close()
                 paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
-                    if istemci_odasi == oda:
+                    if istemci_odasi == oda or oda.startswith("ozel_"):
                         try:
                             istemci.send(paket)
                         except Exception:
