@@ -629,6 +629,25 @@ async function profilKaydet() {
 }
 
 async function smtpKaydet() {
+ async function pushTestEt() {
+  if (!("Notification" in window)) return alert("Bu tarayici bildirim desteklemiyor.");
+  const izin = await Notification.requestPermission();
+  if (izin !== "granted") return alert("Bildirim izni kapali! Telefon Ayarlari -> Uygulamalar -> HaSeHa Mesaj -> Bildirimler bolumunden izin verin.");
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    await pushAboneligiBaslat();
+    const yeniSub = await reg.pushManager.getSubscription();
+    if (!yeniSub) return alert("Push aboneligi olusturulamadi (Google Play Hizmetleri veya VAPID anahtari eksik).");
+  }
+  const res = await fetch("/api/push_test", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({ kadi: aktifKul.kadi })
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+}
+
   const res = await fetch("/api/smtp_kaydet", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({smtp_kul: document.getElementById("s-kul").value, smtp_sif: document.getElementById("s-sif").value, smtp_srv: document.getElementById("s-srv").value, smtp_prt: document.getElementById("s-prt").value})
