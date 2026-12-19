@@ -435,7 +435,7 @@ async function dosyaGonder(inputId = "dosya-sec") {
   if (d.ok) mesajGonder(d.dosya_adi, d.dosya_yolu);
   inp.value = "";
 }
-
+  
 function konumGonder() {
   if (!navigator.geolocation) {
     return alert("Cihaziniz konum paylasimini desteklemiyor.");
