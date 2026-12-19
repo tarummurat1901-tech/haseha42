@@ -278,15 +278,10 @@ function sekmeSec(tur) {
         numaraSorgula(secilenTel);
         return;
       }
-    } catch (e) {}
-  }
-  alert("Rehber secimi icin uygulamayi Google Chrome uzerinden acip 'Uygulamayi Yukle' secenegiyle kurun veya numarayi alttaki kutuya yazin.");
-}
-
 async function numaraSorgula(hamTel) {
   const temiz = (hamTel || "").replace(/\D/g, "");
   const son10 = temiz.length >= 10 ? temiz.slice(-10) : temiz;
-  if (son10.length < 10) return alert("Lutfen basinda 0 olmadan 10 haneli telefon numarasi girin (Orn: 5011506347).");
+  if (son10.length < 10) return alert("Lutfen 10 haneli gecerli bir telefon numarasi girin.");
   const res = await fetch("/api/numara_kontrol", {
     method: "POST", headers: {"Content-Type": "application/json"},
     body: JSON.stringify({benim_kadi: aktifKul.kadi, telefon: son10})
@@ -296,46 +291,23 @@ async function numaraSorgula(hamTel) {
   if (d.kayitli) {
     odayaGir(d.oda_kodu, d.oda_adi, false);
   } else {
-    const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
     const alan = document.getElementById("liste-alani");
     const eski = document.getElementById("davet-sonuc");
     if (eski) eski.remove();
     alan.insertAdjacentHTML("afterbegin", `
       <div id="davet-sonuc" style="padding:14px; background:#fff8e1; border-bottom:2px solid #ffb300;">
-        <div style="font-weight:bold; color:#e65100; margin-bottom:6px;">⚠️ 0${son10} numarasinda HaSeHa Mesaj kurulu degil.</div>
-        <input type="text" id="davet-link-inp" value="${apkAdres}" readonly style="background:#fff; font-size:12px;">
-        <div style="display:flex; gap:6px; margin-top:6px;">
-          <button onclick="linkiKopyala()" style="background:#075e54; margin:0;">📋 Linki Kopyala</button>
-          <button onclick="davetEpostaAt()" style="background:#1f4e78; margin:0;">✉️ E-Posta ile At</button>
-        </div>
+        <div style="font-weight:bold; color:#e65100; margin-bottom:8px;">⚠️ 0${son10} numarasinda HaSeHa Mesaj kurulu degil.</div>
+        <button onclick="smsDavetGonder('${son10}')" style="background:#075e54; margin:0;">💬 SMS ile Davet Et</button>
       </div>
     `);
   }
 }
 
-function linkiKopyala() {
-  const inp = document.getElementById("davet-link-inp");
-  inp.select();
-  inp.setSelectionRange(0, 99999);
-  document.execCommand("copy");
-  alert("Indirme linki panoya kopyalandi!");
-}
-
-async function davetEpostaAt() {
-  const alici = prompt("Davet gonderilecek kisinin E-Posta adresi:");
-  if (!alici) return;
-  const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
-  const res = await fetch("/api/eposta_gonder", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-      alici: alici,
-      konu: "HaSeHa Mesaj Uygulama Daveti",
-      icerik: `Merhaba,\n\nSeninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Android uygulamasini asagidaki baglantidan indirip kurabilirsin:\n\n${apkAdres}`,
-      dosya_yolu: ""
-    })
-  });
-  const d = await res.json();
-  alert(d.mesaj);
+function smsDavetGonder(son10) {
+  const smsTel = "0" + son10;
+  const webAdres = "https://haseha42-1" + ".onrender.com";
+  const smsMetni = encodeURIComponent("Merhaba, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Uygulamayi buradan acip yukleyebilirsin: " + webAdres);
+  window.location.href = "sms:" + smsTel + "?body=" + smsMetni;
 }
 
 async function odayaGir(kod, ad, kilitli) {
