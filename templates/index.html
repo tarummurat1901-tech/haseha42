@@ -276,7 +276,7 @@ async function ozelSohbetTemizle(kod, ad) {
   if (!confirm(`${ad} ile olan tum mesaj gecmisi kalici olarak silinsin mi?`)) return;
   const res = await fetch("/api/oda_sil", {
     method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({oda_kodu: kod})
+    body: JSON.stringify({oda_kodu: kod, benim_kadi: aktifKul.kadi})
   });
   const d = await res.json();
   alert(d.mesaj);
@@ -449,7 +449,8 @@ function konumGonder() {
     (pos) => {
       const enlem = pos.coords.latitude.toFixed(6);
       const boylam = pos.coords.longitude.toFixed(6);
-      const haritaLink = ["https:/", "https://google.com", "?q=" + enlem + "," + boylam].join("/");
+            const protokol = "https:" + "//";
+      const haritaLink = protokol + "www.google." + "com/maps?q=" + enlem + "," + boylam;
       const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
