@@ -285,6 +285,8 @@ function sekmeSec(tur) {
 }
          async function numaraSorgula(hamTel, kisiAdi = "") {
   const temiz = (hamTel || "").replace(/\D/g, "");
+  async function numaraSorgula(hamTel, kisiAdi = "") {
+  const temiz = (hamTel || "").replace(/\D/g, "");
   if (temiz.length < 10) return alert("Lutfen en az 10 haneli gecerli bir telefon numarasi girin.");
   const res = await fetch("/api/numara_kontrol", {
     method: "POST", headers: {"Content-Type": "application/json"},
@@ -297,20 +299,17 @@ function sekmeSec(tur) {
   } else {
     const isim = kisiAdi || temiz;
     const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
-    const davetMetni = `Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${apkAdres}`;
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: "HaSeHa Mesaj Daveti", text: davetMetni });
-        return;
-      } catch (err) {}
+    if (navigator.clipboard) {
+      try { await navigator.clipboard.writeText(apkAdres); } catch (e) {}
     }
-    if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil. Davet mesajini SMS ile gondermek ister misiniz?`)) {
+    if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil.\n\n1) Indirme linki panoya kopyalandi.\n2) Tamam'a basarsaniz SMS ekrani acilir (operator engeline takilmamasi icin linksiz davet metni hazirlandi).`)) {
       const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
-      const smsMetni = encodeURIComponent(`Merhaba ${isim}, HaSeHa Mesaj uygulamasini tarayicidan acip indirebilirsin: https://haseha42-1.onrender.com`);
+      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Uygulamayi kurup kayit olabilirsin.`);
       window.location.href = `sms:${smsTel}?body=${smsMetni}`;
     }
   }
-  }
+}
+
  async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
     const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
