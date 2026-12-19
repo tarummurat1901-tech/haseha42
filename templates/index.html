@@ -299,7 +299,9 @@ async function numaraSorgula(hamTel, kisiAdi = "") {
     const isim = kisiAdi || temiz;
     if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil. SMS ile uygulama indirme linki gonderilsin mi?`)) {
       const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${APK_LINKI}`);
-      window.location.href = `sms:${temiz}?body=${smsMetni}`;
+           const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
+      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${APK_LINKI}`);
+      window.location.href = `sms:${smsTel}?body=${smsMetni}`;
     }
   }
 }
