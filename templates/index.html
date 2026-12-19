@@ -40,7 +40,7 @@
 </head>
 <body>
 
- <div id="giris-ekrani">
+<div id="giris-ekrani">
   <h2 style="text-align:center; margin-bottom:14px;">💬 HaSeHa Mesaj</h2>
   <div id="form-giris" class="kart">
     <input type="text" id="g-kadi" placeholder="Kullanici Adi">
@@ -100,7 +100,7 @@
     <button id="btn-oda-sil" onclick="sohbetiSil()" style="background:#c62828;" title="Sohbeti Sil">🗑️</button>
   </div>
   <div id="mesajlar"></div>
-   <div class="alt-yaz">
+  <div class="alt-yaz">
     <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder('dosya-sec')">
     <input type="file" id="kamera-sec" accept="image/*" capture="environment" class="gizli" onchange="dosyaGonder('kamera-sec')">
     <button onclick="document.getElementById('dosya-sec').click()" style="background:#555; padding:10px;" title="Dosya">📎</button>
@@ -109,6 +109,7 @@
     <input type="text" id="mesaj-input" placeholder="Mesaj yazin..." onkeypress="if(event.key==='Enter') mesajGonder()">
     <button onclick="mesajGonder()" style="padding:10px 14px;">➤</button>
   </div>
+</div>
 
 <div id="modal-oda" class="modal gizli">
   <div class="kart" style="width:100%; max-width:360px;">
@@ -139,7 +140,6 @@
 </div>
 
  <script>
-const APK_LINKI = "https://github.com/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
 let ws = null;
 function wsBaglan() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -268,7 +268,7 @@ function sekmeSec(tur) {
   }
 }
 
-async function rehberdenSec() {
+  async function rehberdenSec() {
   if ("contacts" in navigator && "ContactsManager" in window) {
     try {
       const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
@@ -280,11 +280,7 @@ async function rehberdenSec() {
       }
     } catch (e) {}
   }
-  if (confirm("Bu pencere rehbere dogrudan erisimi kisitliyor. Rehberi Google Chrome uzerinden acip kisi secmek ister misiniz?")) {
-    window.open(location.href, "_system");
-  } else {
-    document.getElementById("manuel-tel").focus();
-  }
+  alert("Rehber secimi icin uygulamayi Google Chrome uzerinden acip 'Uygulamayi Yukle' secenegiyle kurun veya numarayi alttaki kutuya yazin.");
 }
 
 async function numaraSorgula(hamTel) {
@@ -342,7 +338,7 @@ async function davetEpostaAt() {
   alert(d.mesaj);
 }
 
- async function odayaGir(kod, ad, kilitli) {
+async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
     const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
     if (p === null) return;
@@ -353,7 +349,6 @@ async function davetEpostaAt() {
     const d = await r.json();
     if (!d.ok) return alert(d.mesaj);
   }
-
   aktifOda = kod;
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({tip: "katil", oda_kodu: kod}));
@@ -396,7 +391,130 @@ async function mesajSil(id) {
   if (el) el.remove();
 }
 
-function mesajCiz(m) {
+  async function rehberdenSec() {
+  if ("contacts" in navigator && "ContactsManager" in window) {
+    try {
+      const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
+      if (kisiler && kisiler.length > 0 && kisiler[0].tel && kisiler[0].tel.length > 0) {
+        const secilenTel = kisiler[0].tel[0];
+        document.getElementById("manuel-tel").value = secilenTel;
+        numaraSorgula(secilenTel);
+        return;
+      }
+    } catch (e) {}
+  }
+  alert("Rehber secimi icin uygulamayi Google Chrome uzerinden acip 'Uygulamayi Yukle' secenegiyle kurun veya numarayi alttaki kutuya yazin.");
+}
+
+async function numaraSorgula(hamTel) {
+  const temiz = (hamTel || "").replace(/\D/g, "");
+  const son10 = temiz.length >= 10 ? temiz.slice(-10) : temiz;
+  if (son10.length < 10) return alert("Lutfen basinda 0 olmadan 10 haneli telefon numarasi girin (Orn: 5011506347).");
+  const res = await fetch("/api/numara_kontrol", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({benim_kadi: aktifKul.kadi, telefon: son10})
+  });
+  const d = await res.json();
+  if (!d.ok) return alert(d.mesaj);
+  if (d.kayitli) {
+    odayaGir(d.oda_kodu, d.oda_adi, false);
+  } else {
+    const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
+    const alan = document.getElementById("liste-alani");
+    const eski = document.getElementById("davet-sonuc");
+    if (eski) eski.remove();
+    alan.insertAdjacentHTML("afterbegin", `
+      <div id="davet-sonuc" style="padding:14px; background:#fff8e1; border-bottom:2px solid #ffb300;">
+        <div style="font-weight:bold; color:#e65100; margin-bottom:6px;">⚠️ 0${son10} numarasinda HaSeHa Mesaj kurulu degil.</div>
+        <input type="text" id="davet-link-inp" value="${apkAdres}" readonly style="background:#fff; font-size:12px;">
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <button onclick="linkiKopyala()" style="background:#075e54; margin:0;">📋 Linki Kopyala</button>
+          <button onclick="davetEpostaAt()" style="background:#1f4e78; margin:0;">✉️ E-Posta ile At</button>
+        </div>
+      </div>
+    `);
+  }
+}
+
+function linkiKopyala() {
+  const inp = document.getElementById("davet-link-inp");
+  inp.select();
+  inp.setSelectionRange(0, 99999);
+  document.execCommand("copy");
+  alert("Indirme linki panoya kopyalandi!");
+}
+
+async function davetEpostaAt() {
+  const alici = prompt("Davet gonderilecek kisinin E-Posta adresi:");
+  if (!alici) return;
+  const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
+  const res = await fetch("/api/eposta_gonder", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      alici: alici,
+      konu: "HaSeHa Mesaj Uygulama Daveti",
+      icerik: `Merhaba,\n\nSeninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Android uygulamasini asagidaki baglantidan indirip kurabilirsin:\n\n${apkAdres}`,
+      dosya_yolu: ""
+    })
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+}
+
+async function odayaGir(kod, ad, kilitli) {
+  if (kilitli) {
+    const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
+    if (p === null) return;
+    const r = await fetch("/api/oda_dogrula", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({oda_kodu: kod, sifre: p})
+    });
+    const d = await r.json();
+    if (!d.ok) return alert(d.mesaj);
+  }
+  aktifOda = kod;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({tip: "katil", oda_kodu: kod}));
+  }
+  document.getElementById("ana-ekran").classList.add("gizli");
+  document.getElementById("sohbet-alani").classList.remove("gizli");
+  document.getElementById("sohbet-baslik").innerText = ad;
+  document.getElementById("btn-oda-sil").classList.toggle("gizli", kod === "genel");
+  const res = await fetch(`/api/mesajlar/${kod}`);
+  const liste = await res.json();
+  const kutu = document.getElementById("mesajlar");
+  kutu.innerHTML = "";
+  liste.forEach(mesajCiz);
+}
+
+function listeyeDon() {
+  aktifOda = null;
+  anaEkraniAc();
+}
+
+async function sohbetiSil() {
+  if (!aktifOda || aktifOda === "genel") return;
+  if (!confirm("Bu sohbet odasi ve icindeki tum mesajlar kalici olarak silinsin mi?")) return;
+  const res = await fetch("/api/oda_sil", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({oda_kodu: aktifOda})
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+  if (d.ok) listeyeDon();
+}
+
+async function mesajSil(id) {
+  if (!confirm("Bu mesaj herkesten silinsin mi?")) return;
+  await fetch("/api/mesaj_sil", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({id: id, oda_kodu: aktifOda})
+  });
+  const el = document.getElementById(`msg-${id}`);
+  if (el) el.remove();
+}
+
+  function mesajCiz(m) {
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
   const benMi = m.kadi === aktifKul.kadi;
@@ -406,10 +524,11 @@ function mesajCiz(m) {
     ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📄 ${m.dosya_adi}</a></div>`;
   }
   const mailVeri = encodeURIComponent(JSON.stringify({icerik: m.icerik, dosya_yolu: m.dosya_yolu, etiket: m.etiket}));
+  const icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0b57d0; text-decoration:underline;">$1</a>');
   const div = document.createElement("div");
   div.id = `msg-${m.id}`;
   div.className = `balon ${benMi ? 'ben' : ''}`;
-  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${m.icerik || ""}</div>${ekHtml}<div class="alt"><span class="mail-btn" onclick="epostaAt('${mailVeri}')">✉️ E-Posta</span><span>${m.tarih}</span></div>`;
+  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span class="mail-btn" onclick="epostaAt('${mailVeri}')">✉️ E-Posta</span><span>${m.tarih}</span></div>`;
   let basiliTimer = null;
   div.addEventListener("touchstart", () => { basiliTimer = setTimeout(() => mesajSil(m.id), 700); });
   div.addEventListener("touchend", () => clearTimeout(basiliTimer));
@@ -448,7 +567,7 @@ async function dosyaGonder(inputId = "dosya-sec") {
   if (d.ok) mesajGonder(d.dosya_adi, d.dosya_yolu);
   inp.value = "";
 }
-  
+
 function konumGonder() {
   if (!navigator.geolocation) {
     return alert("Cihaziniz konum paylasimini desteklemiyor.");
@@ -457,7 +576,7 @@ function konumGonder() {
     (pos) => {
       const enlem = pos.coords.latitude.toFixed(6);
       const boylam = pos.coords.longitude.toFixed(6);
-            const haritaLink = "https://google.com" + enlem + "," + boylam;
+      const haritaLink = "https://maps." + "https://google.com" + enlem + "," + boylam;
       const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
