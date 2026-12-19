@@ -283,8 +283,7 @@ function sekmeSec(tur) {
     alert("Bu cihazda dogrudan rehber penceresi desteklenmiyor; numarayi alttaki kutuya yazarak sorgulayabilirsiniz.");
   }
 }
-         async function numaraSorgula(hamTel, kisiAdi = "") {
-  const temiz = (hamTel || "").replace(/\D/g, "");
+
   async function numaraSorgula(hamTel, kisiAdi = "") {
   const temiz = (hamTel || "").replace(/\D/g, "");
   if (temiz.length < 10) return alert("Lutfen en az 10 haneli gecerli bir telefon numarasi girin.");
@@ -308,7 +307,6 @@ function sekmeSec(tur) {
       window.location.href = `sms:${smsTel}?body=${smsMetni}`;
     }
   }
-}
 
  async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
