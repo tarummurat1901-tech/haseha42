@@ -301,12 +301,9 @@ function sekmeSec(tur) {
     if (navigator.clipboard) {
       try { await navigator.clipboard.writeText(apkAdres); } catch (e) {}
     }
-    if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil.\n\n1) Indirme linki panoya kopyalandi.\n2) Tamam'a basarsaniz SMS ekrani acilir (operator engeline takilmamasi icin linksiz davet metni hazirlandi).`)) {
-      const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
-      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Uygulamayi kurup kayit olabilirsin.`);
-      window.location.href = `sms:${smsTel}?body=${smsMetni}`;
-    }
+    alert(`${isim} kisisinde HaSeHa Mesaj kurulu degil.\n\nUygulama indirme linki panoya kopyalandi! Simdi WhatsApp veya istediginiz yerden yapistirip gonderebilirsiniz.`);
   }
+
   }
  async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
