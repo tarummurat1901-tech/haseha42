@@ -211,6 +211,24 @@ def oda_dogrula():
         return jsonify({"ok": True})
     return jsonify({"ok": False, "mesaj": "Gizli sohbet parolasi yanlis!"})
 
+@app.route("/api/yeni_mesaj_kontrol")
+def yeni_mesaj_kontrol():
+    kadi = request.args.get("kadi", "").strip().lower()
+    son_id = int(request.args.get("son_id", "0"))
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("""
+        SELECT id, oda_kodu, gonderen_kadi, gonderen_etiket, icerik, dosya_adi
+        FROM mesajlar
+        WHERE id > %s
+          AND gonderen_kadi != %s
+          AND (oda_kodu = 'genel' OR oda_kodu LIKE %s OR oda_kodu LIKE %s)
+        ORDER BY id ASC
+    """, (son_id, kadi, f"ozel_{kadi}_%", f"ozel_%_{kadi}"))
+    liste = [{"id": r[0], "oda_kodu": r[1], "kadi": r[2], "etiket": r[3], "icerik": r[4], "dosya_adi": r[5]} for r in c.fetchall()]
+    conn.close()
+    return jsonify(liste)
+
 @app.route("/api/mesajlar/<oda_kodu>")
 def oda_mesajlari(oda_kodu):
     conn = db_baglan()
