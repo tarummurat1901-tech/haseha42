@@ -407,12 +407,19 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (gonderen_kadi,))
     aboneler = c.fetchall()
     conn.close()
+    if not aboneler or "vapid_private" not in anahtarlar:
+        return
+    priv_b64 = anahtarlar["vapid_private"]
+    pad = "=" * ((4 - len(priv_b64) % 4) % 4)
+    priv_int = int.from_bytes(base64.urlsafe_b64decode(priv_b64 + pad), "big")
+    ec_key = ec.derive_private_key(priv_int, ec.SECP256R1())
+    pem_key = ec_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode("utf-8")
     veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket})
-    for _, ab_json in aboneler:
+    for kadi_alici, ab_json in aboneler:
         try:
-            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
-        except Exception:
-            pass
+            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=pem_key, vapid_claims={"sub": "mailto:destek@haseha.app"})
+        except Exception as e:
+            print("PUSH HATASI:", kadi_alici, e)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
