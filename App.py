@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import sqlite3
 import hashlib
@@ -21,10 +22,18 @@ DB_NAME = "mesajlasma.db"
 def sifre_hash(sifre):
     return hashlib.sha256(sifre.strip().encode("utf-8")).hexdigest()
 
+def tel_temizle(tel):
+    rakamlar = re.sub(r"\D", "", str(tel or ""))
+    return rakamlar[-10:] if len(rakamlar) >= 10 else rakamlar
+
 def db_baslat():
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
-    c.execute("CREATE TABLE IF NOT EXISTS kullanicilar (id INTEGER PRIMARY KEY AUTOINCREMENT, kullanici_adi TEXT UNIQUE, sifre TEXT, gorunen_ad TEXT, unvan TEXT, kurtarma_kodu TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS kullanicilar (id INTEGER PRIMARY KEY AUTOINCREMENT, kullanici_adi TEXT UNIQUE, sifre TEXT, gorunen_ad TEXT, unvan TEXT, kurtarma_kodu TEXT, telefon TEXT DEFAULT '')")
+    try:
+        c.execute("ALTER TABLE kullanicilar ADD COLUMN telefon TEXT DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
     c.execute("CREATE TABLE IF NOT EXISTS odalar (id INTEGER PRIMARY KEY AUTOINCREMENT, oda_kodu TEXT UNIQUE, oda_adi TEXT, tur TEXT, gizli_sifre TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id INTEGER PRIMARY KEY AUTOINCREMENT, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
@@ -33,6 +42,7 @@ def db_baslat():
     conn.close()
 
 db_baslat()
+
 @app.route("/sw.js")
 def service_worker():
     return send_from_directory("static", "sw.js", mimetype="application/javascript")
@@ -53,12 +63,13 @@ def kayit():
     gorunen = d.get("gorunen_ad", "").strip() or kadi
     unvan = d.get("unvan", "").strip()
     kurtarma = d.get("kurtarma_kodu", "").strip() or "1234"
-    if not kadi or not sifre:
-        return jsonify({"ok": False, "mesaj": "Kullanici adi ve sifre zorunludur."})
+    telefon = tel_temizle(d.get("telefon", ""))
+    if not kadi or not sifre or not telefon:
+        return jsonify({"ok": False, "mesaj": "Kullanici adi, telefon numarasi ve sifre zorunludur."})
     try:
         conn = sqlite3.connect(DB_NAME)
         c = conn.cursor()
-        c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, gorunen_ad, unvan, kurtarma_kodu) VALUES (?, ?, ?, ?, ?)", (kadi, sifre_hash(sifre), gorunen, unvan, kurtarma))
+        c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, gorunen_ad, unvan, kurtarma_kodu, telefon) VALUES (?, ?, ?, ?, ?, ?)", (kadi, sifre_hash(sifre), gorunen, unvan, kurtarma, telefon))
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "mesaj": "Kayit basarili! Simdi giris yapabilirsiniz."})
@@ -72,13 +83,35 @@ def giris():
     sifre = d.get("sifre", "").strip()
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE kullanici_adi=? AND sifre=?", (kadi, sifre_hash(sifre)))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi=? AND sifre=?", (kadi, sifre_hash(sifre)))
     kul = c.fetchone()
     conn.close()
     if kul:
-        return jsonify({"ok": True, "kullanici": {"kadi": kul[0], "gorunen_ad": kul[1], "unvan": kul[2] or ""}})
+        return jsonify({"ok": True, "kullanici": {"kadi": kul[0], "gorunen_ad": kul[1], "unvan": kul[2] or "", "telefon": kul[3] or ""}})
     return jsonify({"ok": False, "mesaj": "Kullanici adi veya sifre hatali!"})
 
+@app.route("/api/numara_kontrol", methods=["POST"])
+def numara_kontrol():
+    d = request.json
+    benim_kadi = d.get("benim_kadi", "").strip().lower()
+    aranan_tel = tel_temizle(d.get("telefon", ""))
+    if len(aranan_tel) < 10:
+        return jsonify({"ok": False, "mesaj": "Lutfen gecerli bir 10 haneli telefon numarasi girin."})
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE telefon=?", (aranan_tel,))
+    hedef = c.fetchone()
+    if not hedef:
+        conn.close()
+        return jsonify({"ok": True, "kayitli": False})
+    hedef_kadi, hedef_ad, hedef_unvan = hedef
+    sirali = sorted([benim_kadi, hedef_kadi])
+    oda_kodu = f"ozel_{sirali[0]}_{sirali[1]}"
+    oda_adi = f"💬 {hedef_ad}"
+    c.execute("INSERT OR IGNORE INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (?, ?, 'ozel', '')", (oda_kodu, oda_adi))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "kayitli": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi, "kisi": {"kadi": hedef_kadi, "gorunen_ad": hedef_ad, "unvan": hedef_unvan or ""}})
 @app.route("/api/sifre_yenile", methods=["POST"])
 def sifre_yenile():
     d = request.json
@@ -102,20 +135,24 @@ def profil_guncelle():
     kadi = d.get("kullanici_adi", "")
     gorunen = d.get("gorunen_ad", "").strip() or kadi
     unvan = d.get("unvan", "").strip()
+    telefon = tel_temizle(d.get("telefon", ""))
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
-    c.execute("UPDATE kullanicilar SET gorunen_ad=?, unvan=? WHERE kullanici_adi=?", (gorunen, unvan, kadi))
+    if telefon:
+        c.execute("UPDATE kullanicilar SET gorunen_ad=?, unvan=?, telefon=? WHERE kullanici_adi=?", (gorunen, unvan, telefon, kadi))
+    else:
+        c.execute("UPDATE kullanicilar SET gorunen_ad=?, unvan=? WHERE kullanici_adi=?", (gorunen, unvan, kadi))
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "gorunen_ad": gorunen, "unvan": unvan})
+    return jsonify({"ok": True, "gorunen_ad": gorunen, "unvan": unvan, "telefon": telefon})
 
 @app.route("/api/veriler", methods=["GET"])
 def veriler():
     kadi = request.args.get("kadi", "")
     conn = sqlite3.connect(DB_NAME)
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE kullanici_adi != ? ORDER BY gorunen_ad ASC", (kadi,))
-    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or ""} for r in c.fetchall()]
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != ? ORDER BY gorunen_ad ASC", (kadi,))
+    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in c.fetchall()]
     c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar ORDER BY id ASC")
     odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
     conn.close()
@@ -136,6 +173,20 @@ def oda_olustur():
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "oda_kodu": kod, "oda_adi": adi, "tur": tur, "kilitli": bool(gizli_sifre)})
+
+@app.route("/api/oda_sil", methods=["POST"])
+def oda_sil():
+    d = request.json
+    kod = d.get("oda_kodu", "")
+    if not kod or kod == "genel":
+        return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari silebilirsiniz."})
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("DELETE FROM mesajlar WHERE oda_kodu=?", (kod,))
+    c.execute("DELETE FROM odalar WHERE oda_kodu=?", (kod,))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "mesaj": "Sohbet odasi ve gecmisi silindi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
 def oda_dogrula():
@@ -159,6 +210,25 @@ def oda_mesajlari(oda_kodu):
     liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6]} for r in c.fetchall()]
     conn.close()
     return jsonify(liste)
+
+@app.route("/api/mesaj_sil", methods=["POST"])
+def mesaj_sil():
+    d = request.json
+    mid = d.get("id")
+    oda = d.get("oda_kodu", "")
+    conn = sqlite3.connect(DB_NAME)
+    c = conn.cursor()
+    c.execute("DELETE FROM mesajlar WHERE id=?", (mid,))
+    conn.commit()
+    conn.close()
+    paket = json.dumps({"tip": "mesaj_silindi", "id": mid, "oda_kodu": oda})
+    for istemci, istemci_odasi in list(bagli_istemciler.items()):
+        if istemci_odasi == oda:
+            try:
+                istemci.send(paket)
+            except Exception:
+                pass
+    return jsonify({"ok": True})
 
 @app.route("/api/dosya_yukle", methods=["POST"])
 def dosya_yukle():
@@ -245,7 +315,7 @@ def websocket_baglanti(ws):
                 mid = c.lastrowid
                 conn.commit()
                 conn.close()
-                paket = json.dumps({"id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
+                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci_odasi == oda:
                         try:
@@ -254,6 +324,7 @@ def websocket_baglanti(ws):
                             pass
     finally:
         bagli_istemciler.pop(ws, None)
+
 @app.route('/.well-known/assetlinks.json')
 def assetlinks():
     return app.response_class(
@@ -265,4 +336,3 @@ def assetlinks():
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
-
