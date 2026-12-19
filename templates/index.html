@@ -576,7 +576,7 @@ function konumGonder() {
     (pos) => {
       const enlem = pos.coords.latitude.toFixed(6);
       const boylam = pos.coords.longitude.toFixed(6);
-      const haritaLink = "https://maps." + "https://google.com" + enlem + "," + boylam;
+            const haritaLink = "https://www." + "https://google.com" + enlem + "," + boylam;
       const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
