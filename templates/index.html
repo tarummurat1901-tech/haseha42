@@ -209,12 +209,34 @@ wsBaglan();
 
 let aktifKul = null;
 let aktifOda = null;
+async function pushAboneligiBaslat() {
+  if (!("serviceWorker" in navigator) || !("PushManager" in window) || !aktifKul) return;
+  try {
+    const izin = await Notification.requestPermission();
+    if (izin !== "granted") return;
+    const reg = await navigator.serviceWorker.ready;
+    const r = await fetch("/api/vapid_public");
+    const d = await r.json();
+    if (!d.public_key) return;
+    const pad = "=".repeat((4 - d.public_key.length % 4) % 4);
+    const b64 = (d.public_key + pad).replace(/-/g, "+").replace(/_/g, "/");
+    const raw = atob(b64);
+    const keyArr = new Uint8Array(raw.length);
+    for (let i = 0; i < raw.length; ++i) keyArr[i] = raw.charCodeAt(i);
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyArr });
+    await fetch("/api/push_abone_ol", {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ kadi: aktifKul.kadi, abonelik: sub })
+    });
+  } catch (e) {}
+}
 
 window.onload = () => {
   const kayitli = localStorage.getItem("hatirlanan_kul");
   if (kayitli) {
     aktifKul = JSON.parse(kayitli);
     anaEkraniAc();
+       pushAboneligiBaslat();
   }
 };
 
