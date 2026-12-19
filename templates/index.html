@@ -296,11 +296,11 @@ async function numaraSorgula(hamTel, kisiAdi = "") {
   if (d.kayitli) {
     odayaGir(d.oda_kodu, d.oda_adi, false);
   } else {
-    const isim = kisiAdi || temiz;
-    const tamLink = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
+        const isim = kisiAdi || temiz;
+    const tamLink = "https://haseha42-1" + ".onrender.com";
     if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil. SMS ile uygulama indirme linki gonderilsin mi?`)) {
       const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
-      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${tamLink}`);
+      const smsMetni = encodeURIComponent(`HaSeHa Mesaj uygulamasini indirip benimle mesajlasabilirsin: ${tamLink}`);
       window.location.href = `sms:${smsTel}?body=${smsMetni}`;
     }
   }
