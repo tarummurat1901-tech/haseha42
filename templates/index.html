@@ -40,7 +40,7 @@
 </head>
 <body>
 
-<div id="giris-ekrani">
+ <div id="giris-ekrani">
   <h2 style="text-align:center; margin-bottom:14px;">💬 HaSeHa Mesaj</h2>
   <div id="form-giris" class="kart">
     <input type="text" id="g-kadi" placeholder="Kullanici Adi">
@@ -65,7 +65,7 @@
     <button class="ikincil" onclick="formGoster('form-giris')">Geri Don</button>
   </div>
 
-   <div id="form-yenile" class="kart gizli">
+  <div id="form-yenile" class="kart gizli">
     <h3 style="margin-top:0;">Sifre Yenileme</h3>
     <input type="text" id="y-kadi" placeholder="Kullanici Adiniz">
     <input type="text" id="y-kurtarma" placeholder="Kurtarma Kodunuz">
@@ -129,7 +129,7 @@
     <h4 style="margin:6px 0;">E-Posta Gonderim (SMTP)</h4>
     <input type="text" id="s-kul" placeholder="Gonderici E-Posta (Gmail/Hotmail)">
     <input type="password" id="s-sif" placeholder="Uygulama Sifresi">
-       <input type="text" id="s-srv" value="https://gmail.com" placeholder="SMTP Sunucu">
+    <input type="text" id="s-srv" value="https://gmail.com" placeholder="SMTP Sunucu">
     <input type="text" id="s-prt" value="587" placeholder="Port (587)">
     <button onclick="smtpKaydet()">E-Posta Ayarini Kaydet</button>
     <button class="ikincil" onclick="document.getElementById('modal-ayar').classList.add('gizli')">Kapat</button>
@@ -137,7 +137,7 @@
 </div>
 
  <script>
-const APK_LINKI = "https://github.com/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
+const APK_LINKI = "https://github.com";
 let ws = null;
 function wsBaglan() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -266,7 +266,7 @@ function sekmeSec(tur) {
   }
 }
 
- async function rehberdenSec() {
+  async function rehberdenSec() {
   if ("contacts" in navigator && "ContactsManager" in window) {
     try {
       const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
@@ -297,10 +297,10 @@ async function numaraSorgula(hamTel, kisiAdi = "") {
     odayaGir(d.oda_kodu, d.oda_adi, false);
   } else {
     const isim = kisiAdi || temiz;
+    const tamLink = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
     if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil. SMS ile uygulama indirme linki gonderilsin mi?`)) {
-      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${APK_LINKI}`);
-           const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
-      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${APK_LINKI}`);
+      const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
+      const smsMetni = encodeURIComponent(`Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${tamLink}`);
       window.location.href = `sms:${smsTel}?body=${smsMetni}`;
     }
   }
