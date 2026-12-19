@@ -634,20 +634,23 @@ setInterval(async () => {
   if (!ws || ws.readyState !== WebSocket.OPEN) {
     wsBaglan();
   }
-  const hedefOda = aktifOda || "genel";
   try {
-    const res = await fetch(`/api/mesajlar/${hedefOda}`);
-    const liste = await res.json();
-    if (liste.length > 0) {
-      const sonMsg = liste.at(-1);
-      if (sonBilinenMesajId > 0 && sonMsg.id > sonBilinenMesajId && sonMsg.kadi !== aktifKul.kadi) {
-        telefonBildirimiGoster(`💬 ${sonMsg.etiket}`, sonMsg.icerik || `📎 ${sonMsg.dosya_adi}`, hedefOda, sonMsg.etiket);
+    const res = await fetch(`/api/yeni_mesaj_kontrol?kadi=${encodeURIComponent(aktifKul.kadi)}&son_id=${sonBilinenMesajId}`);
+    const yeniler = await res.json();
+    yeniler.forEach((m) => {
+      sonBilinenMesajId = Math.max(sonBilinenMesajId, m.id);
+      telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket);
+    });
+    if (aktifOda) {
+      const mRes = await fetch(`/api/mesajlar/${aktifOda}`);
+      const liste = await mRes.json();
+      if (liste.length > 0) {
+        sonBilinenMesajId = Math.max(sonBilinenMesajId, liste.at(-1).id);
+        liste.forEach(mesajCiz);
       }
-      sonBilinenMesajId = Math.max(sonBilinenMesajId, sonMsg.id);
-      if (aktifOda) liste.forEach(mesajCiz);
     }
   } catch (e) {}
-}, 5000);
+}, 4000);
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js');
