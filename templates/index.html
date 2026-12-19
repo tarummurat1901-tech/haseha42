@@ -614,10 +614,44 @@ async function smtpKaydet() {
   alert(d.mesaj);
 }
 
+let sonBilinenMesajId = 0;
+
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState === "visible") {
+    if (!ws || ws.readyState !== WebSocket.OPEN) {
+      wsBaglan();
+    }
+    if (aktifOda) {
+      const res = await fetch(`/api/mesajlar/${aktifOda}`);
+      const liste = await res.json();
+      liste.forEach(mesajCiz);
+    }
+  }
+});
+
+setInterval(async () => {
+  if (!aktifKul || !aktifKul.kadi) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    wsBaglan();
+  }
+  const hedefOda = aktifOda || "genel";
+  try {
+    const res = await fetch(`/api/mesajlar/${hedefOda}`);
+    const liste = await res.json();
+    if (liste.length > 0) {
+      const sonMsg = liste.at(-1);
+      if (sonBilinenMesajId > 0 && sonMsg.id > sonBilinenMesajId && sonMsg.kadi !== aktifKul.kadi) {
+        telefonBildirimiGoster(`💬 ${sonMsg.etiket}`, sonMsg.icerik || `📎 ${sonMsg.dosya_adi}`, hedefOda, sonMsg.etiket);
+      }
+      sonBilinenMesajId = Math.max(sonBilinenMesajId, sonMsg.id);
+      if (aktifOda) liste.forEach(mesajCiz);
+    }
+  } catch (e) {}
+}, 5000);
+
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js');
 }
 </script>
 </body>
 </html>
-
