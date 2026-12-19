@@ -100,13 +100,15 @@
     <button id="btn-oda-sil" onclick="sohbetiSil()" style="background:#c62828;" title="Sohbeti Sil">🗑️</button>
   </div>
   <div id="mesajlar"></div>
-  <div class="alt-yaz">
-    <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder()">
-    <button onclick="document.getElementById('dosya-sec').click()" style="background:#555;">📎</button>
+   <div class="alt-yaz">
+    <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder('dosya-sec')">
+    <input type="file" id="kamera-sec" accept="image/*" capture="environment" class="gizli" onchange="dosyaGonder('kamera-sec')">
+    <button onclick="document.getElementById('dosya-sec').click()" style="background:#555; padding:10px;" title="Dosya">📎</button>
+    <button onclick="document.getElementById('kamera-sec').click()" style="background:#1f4e78; padding:10px;" title="Kamera">📷</button>
+    <button onclick="konumGonder()" style="background:#d32f2f; padding:10px;" title="Konum">📍</button>
     <input type="text" id="mesaj-input" placeholder="Mesaj yazin..." onkeypress="if(event.key==='Enter') mesajGonder()">
-    <button onclick="mesajGonder()">➤</button>
+    <button onclick="mesajGonder()" style="padding:10px 14px;">➤</button>
   </div>
-</div>
 
 <div id="modal-oda" class="modal gizli">
   <div class="kart" style="width:100%; max-width:360px;">
@@ -422,14 +424,48 @@ function mesajGonder(dosyaAdi = "", dosyaYolu = "") {
   inp.value = "";
 }
 
-async function dosyaGonder() {
-  const f = document.getElementById("dosya-sec").files[0];
+async function dosyaGonder(inputId = "dosya-sec") {
+  const inp = document.getElementById(inputId);
+  const f = inp.files[0];
   if (!f) return;
   const fd = new FormData();
   fd.append("dosya", f);
   const res = await fetch("/api/dosya_yukle", {method: "POST", body: fd});
   const d = await res.json();
   if (d.ok) mesajGonder(d.dosya_adi, d.dosya_yolu);
+  inp.value = "";
+}
+
+function konumGonder() {
+  if (!navigator.geolocation) {
+    return alert("Cihaziniz konum paylasimini desteklemiyor.");
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      const enlem = pos.coords.latitude.toFixed(6);
+      const boylam = pos.coords.longitude.toFixed(6);
+      const haritaLink = "https://google.com" + enlem + "," + boylam;
+      const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({
+          tip: "mesaj",
+          oda_kodu: aktifOda,
+          kadi: aktifKul.kadi,
+          etiket: etiket,
+          icerik: `📍 Canli Konumum: ${haritaLink}`,
+          dosya_adi: "",
+          dosya_yolu: ""
+        }));
+      } else {
+        wsBaglan();
+        alert("Baglanti yenileniyor, lutfen 2 saniye sonra tekrar Konum butonuna basin.");
+      }
+    },
+    (err) => {
+      alert("Konum izni reddedildi veya GPS kapali. Lutfen telefon ayarlarindan Konum iznini acin.");
+    },
+    { enableHighAccuracy: true, timeout: 10000 }
+  );
 }
 
 async function epostaAt(veriStr) {
