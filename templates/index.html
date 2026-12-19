@@ -283,8 +283,7 @@ function sekmeSec(tur) {
     alert("Bu cihazda dogrudan rehber penceresi desteklenmiyor; numarayi alttaki kutuya yazarak sorgulayabilirsiniz.");
   }
 }
-
-async function numaraSorgula(hamTel, kisiAdi = "") {
+         async function numaraSorgula(hamTel, kisiAdi = "") {
   const temiz = (hamTel || "").replace(/\D/g, "");
   if (temiz.length < 10) return alert("Lutfen en az 10 haneli gecerli bir telefon numarasi girin.");
   const res = await fetch("/api/numara_kontrol", {
@@ -296,17 +295,23 @@ async function numaraSorgula(hamTel, kisiAdi = "") {
   if (d.kayitli) {
     odayaGir(d.oda_kodu, d.oda_adi, false);
   } else {
-        const isim = kisiAdi || temiz;
-    const tamLink = "https://haseha42-1" + ".onrender.com";
-    if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil. SMS ile uygulama indirme linki gonderilsin mi?`)) {
+    const isim = kisiAdi || temiz;
+    const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
+    const davetMetni = `Merhaba ${isim}, seninle HaSeHa Mesaj uzerinden mesajlasmak istiyorum. Uygulamayi buradan indirebilirsin: ${apkAdres}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: "HaSeHa Mesaj Daveti", text: davetMetni });
+        return;
+      } catch (err) {}
+    }
+    if (confirm(`${isim} kisisinde HaSeHa Mesaj kurulu degil. Davet mesajini SMS ile gondermek ister misiniz?`)) {
       const smsTel = temiz.length === 10 ? "0" + temiz : temiz;
-      const smsMetni = encodeURIComponent(`HaSeHa Mesaj uygulamasini indirip benimle mesajlasabilirsin: ${tamLink}`);
+      const smsMetni = encodeURIComponent(`Merhaba ${isim}, HaSeHa Mesaj uygulamasini tarayicidan acip indirebilirsin: https://haseha42-1.onrender.com`);
       window.location.href = `sms:${smsTel}?body=${smsMetni}`;
     }
   }
-}
-
-async function odayaGir(kod, ad, kilitli) {
+  }
+ async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
     const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
     if (p === null) return;
@@ -317,6 +322,7 @@ async function odayaGir(kod, ad, kilitli) {
     const d = await r.json();
     if (!d.ok) return alert(d.mesaj);
   }
+
   aktifOda = kod;
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({tip: "katil", oda_kodu: kod}));
