@@ -325,6 +325,7 @@ async function anaEkraniAc(geriGeldi = false) {
    if ("Notification" in window && Notification.permission === "default") {
     Notification.requestPermission();
   }
+   pushAboneligiBaslat();
   if (ws && ws.readyState === WebSocket.OPEN && aktifKul) ws.send(JSON.stringify({tip: "kimlik", kadi: aktifKul.kadi}));
   document.getElementById("giris-ekrani").classList.add("gizli");
   document.getElementById("sohbet-alani").classList.add("gizli");
