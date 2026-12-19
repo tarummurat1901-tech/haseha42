@@ -254,6 +254,20 @@ function sekmeSec(tur) {
   } else {
     alan.innerHTML += `
       <div class="rehber-kutu">
+        <button onclick="rehberdenSec()" style="margin-top:0; background:#075e54;">📱 Telefon Rehberinden Kisi Sec</button>
+        <div style="display:flex; gap:6px; margin-top:8px;">
+          <input type="tel" id="manuel-tel" placeholder="Veya numara yazin (05xx...)" style="margin:0;">
+          <button onclick="numaraSorgula(document.getElementById('manuel-tel').value)" style="width:auto; margin:0; padding:0 16px;">Bul / Davet</button>
+        </div>
+      </div>`;
+    tumVeri.kisiler.forEach(k => {
+      const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
+      const unv = k.unvan ? ` - ${k.unvan}` : "";
+      alan.innerHTML += `<div class="oge" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)"><span>👤 ${k.gorunen_ad}${unv}</span><span>›</span></div>`;
+    });
+  }
+}
+
 async function rehberdenSec() {
   if ("contacts" in navigator && "ContactsManager" in window) {
     try {
@@ -266,7 +280,7 @@ async function rehberdenSec() {
       }
     } catch (e) {}
   }
-  if (confirm("Bu uygulama penceresi telefon rehberine doğrudan erişimi kısıtlıyor. Rehberi Google Chrome üzerinden açıp kişi seçmek ister misiniz? (İptal derseniz numarayı alttaki kutuya yazabilirsiniz)")) {
+  if (confirm("Bu pencere rehbere dogrudan erisimi kisitliyor. Rehberi Google Chrome uzerinden acip kisi secmek ister misiniz?")) {
     window.open(location.href, "_system");
   } else {
     document.getElementById("manuel-tel").focus();
@@ -328,7 +342,6 @@ async function davetEpostaAt() {
   alert(d.mesaj);
 }
 
-  }
  async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
     const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
@@ -444,7 +457,7 @@ function konumGonder() {
     (pos) => {
       const enlem = pos.coords.latitude.toFixed(6);
       const boylam = pos.coords.longitude.toFixed(6);
-      const haritaLink = "https://google.com" + enlem + "," + boylam;
+            const haritaLink = "https://google.com" + enlem + "," + boylam;
       const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
       if (ws && ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({
