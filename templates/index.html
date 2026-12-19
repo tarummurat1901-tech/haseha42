@@ -170,8 +170,7 @@ function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "") {
       body: metin || "Yeni bir dosya veya konum gonderildi.",
       icon: "/static/ikon.png",
       badge: "/static/ikon.png",
-      vibrate:,
-      data: { oda_kodu: odaKodu, oda_adi: odaAdi }
+           data: { oda_kodu: odaKodu, oda_adi: odaAdi }
     };
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
       navigator.serviceWorker.ready.then((reg) => {
