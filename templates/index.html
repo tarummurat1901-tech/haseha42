@@ -656,15 +656,7 @@ async function pushTestEt() {
   alert(d.mesaj);
 }
 
-  const res = await fetch("/api/smtp_kaydet", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({smtp_kul: document.getElementById("s-kul").value, smtp_sif: document.getElementById("s-sif").value, smtp_srv: document.getElementById("s-srv").value, smtp_prt: document.getElementById("s-prt").value})
-  });
-  const d = await res.json();
-  alert(d.mesaj);
-}
-
-let sonBilinenMesajId = 0;
+ let sonBilinenMesajId = 0;
 
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState === "visible") {
