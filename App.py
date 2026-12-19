@@ -9,6 +9,10 @@ from datetime import datetime
 from werkzeug.utils import secure_filename
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from flask_sock import Sock
+import base64
+from pywebpush import webpush, WebPushException
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.hazmat.primitives import serialization
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "mobil-sohbet-2026"
@@ -37,6 +41,15 @@ def db_baslat():
     c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id SERIAL PRIMARY KEY, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (sahip_kadi TEXT, gizlenen_kadi TEXT, PRIMARY KEY (sahip_kadi, gizlenen_kadi))")
+    c.execute("CREATE TABLE IF NOT EXISTS push_abonelikler (kadi TEXT PRIMARY KEY, abonelik_json TEXT)")
+    c.execute("SELECT deger FROM ayarlar WHERE anahtar='vapid_private'")
+    if not c.fetchone():
+        ozel_anahtar = ec.generate_private_key(ec.SECP256R1())
+        priv_bytes = ozel_anahtar.private_numbers().private_value.to_bytes(32, "big")
+        pub_bytes = ozel_anahtar.public_key().public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
+        priv_b64 = base64.urlsafe_b64encode(priv_bytes).rstrip(b"=").decode("ascii")
+        pub_b64 = base64.urlsafe_b64encode(pub_bytes).rstrip(b"=").decode("ascii")
+        c.execute("INSERT INTO ayarlar (anahtar, deger) VALUES ('vapid_private', %s), ('vapid_public', %s)", (priv_b64, pub_b64))
     c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES ('genel', '📢 Genel Sohbet Odasi', 'genel', '') ON CONFLICT (oda_kodu) DO NOTHING")
     conn.commit()
     conn.close()
@@ -342,6 +355,7 @@ def websocket_baglanti(ws):
                 mid = c.fetchone()[0]
                 conn.commit()
                 conn.close()
+                push_bildirim_at(oda, kadi, etiket, icerik, dosya_adi)
                 paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci_odasi == oda or oda.startswith("ozel_"):
@@ -359,6 +373,46 @@ def assetlinks():
         status=200,
         mimetype='application/json'
     )
+@app.route("/api/vapid_public")
+def vapid_public():
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT deger FROM ayarlar WHERE anahtar='vapid_public'")
+    row = c.fetchone()
+    conn.close()
+    return jsonify({"public_key": row[0] if row else ""})
+
+@app.route("/api/push_abone_ol", methods=["POST"])
+def push_abone_ol():
+    d = request.json
+    kadi = d.get("kadi", "").strip().lower()
+    abonelik = json.dumps(d.get("abonelik", {}))
+    if kadi and abonelik != "{}":
+        conn = db_baglan()
+        c = conn.cursor()
+        c.execute("INSERT INTO push_abonelikler (kadi, abonelik_json) VALUES (%s, %s) ON CONFLICT (kadi) DO UPDATE SET abonelik_json = EXCLUDED.abonelik_json", (kadi, abonelik))
+        conn.commit()
+        conn.close()
+    return jsonify({"ok": True})
+
+def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT anahtar, deger FROM ayarlar WHERE anahtar IN ('vapid_private', 'vapid_public')")
+    anahtarlar = dict(c.fetchall())
+    if oda.startswith("ozel_"):
+        parcalar = [p for p in oda.replace("ozel_", "", 1).split("_") if p != gonderen_kadi]
+        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = ANY(%s)", (parcalar,))
+    else:
+        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (gonderen_kadi,))
+    aboneler = c.fetchall()
+    conn.close()
+    veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket})
+    for _, ab_json in aboneler:
+        try:
+            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
+        except Exception:
+            pass
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
