@@ -1,3 +1,18 @@
+self.addEventListener("push", (event) => {
+  let veri = { baslik: "HaSeHa Mesaj", metin: "Yeni mesajiniz var.", oda_kodu: "", oda_adi: "" };
+  try {
+    if (event.data) veri = event.data.json();
+  } catch (e) {}
+  event.waitUntil(
+    self.registration.showNotification(veri.baslik, {
+      body: veri.metin,
+      icon: "/static/ikon.png",
+      badge: "/static/ikon.png",
+      data: { oda_kodu: veri.oda_kodu, oda_adi: veri.oda_adi }
+    })
+  );
+});
+
 self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
