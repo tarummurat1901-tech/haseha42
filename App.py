@@ -420,6 +420,28 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=pem_key, vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
+@app.route("/api/push_test", methods=["POST"])
+def push_test():
+    kadi = request.json.get("kadi", "").strip().lower()
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT anahtar, deger FROM ayarlar WHERE anahtar IN ('vapid_private', 'vapid_public')")
+    anahtarlar = dict(c.fetchall())
+    c.execute("SELECT abonelik_json FROM push_abonelikler WHERE kadi=%s", (kadi,))
+    row = c.fetchone()
+    conn.close()
+    if not row:
+        return jsonify({"mesaj": "HATA: Telefon aboneligi veritabaninda kayitli degil!"})
+    try:
+        priv_b64 = anahtarlar["vapid_private"]
+        pad = "=" * ((4 - len(priv_b64) % 4) % 4)
+        priv_int = int.from_bytes(base64.urlsafe_b64decode(priv_b64 + pad), "big")
+        ec_key = ec.derive_private_key(priv_int, ec.SECP256R1())
+        pem_key = ec_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode("utf-8")
+        webpush(subscription_info=json.loads(row[0]), data=json.dumps({"baslik": "🔔 Test Basarili!", "metin": "Uygulama kapaliyken de bildirimler calisiyor.", "oda_kodu": "genel", "oda_adi": "Genel"}), vapid_private_key=pem_key, vapid_claims={"sub": "mailto:destek@haseha.app"})
+        return jsonify({"mesaj": "BASARILI: Google Push sunucusuna bildirim iletildi!"})
+    except Exception as e:
+        return jsonify({"mesaj": f"SUNUCU HATASI: {e}"})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
