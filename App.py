@@ -36,6 +36,7 @@ def db_baslat():
     c.execute("CREATE TABLE IF NOT EXISTS odalar (id SERIAL PRIMARY KEY, oda_kodu TEXT UNIQUE, oda_adi TEXT, tur TEXT, gizli_sifre TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id SERIAL PRIMARY KEY, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (sahip_kadi TEXT, gizlenen_kadi TEXT, PRIMARY KEY (sahip_kadi, gizlenen_kadi))")
     c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES ('genel', '📢 Genel Sohbet Odasi', 'genel', '') ON CONFLICT (oda_kodu) DO NOTHING")
     conn.commit()
     conn.close()
@@ -108,6 +109,7 @@ def numara_kontrol():
     oda_kodu = f"ozel_{sirali[0]}_{sirali[1]}"
     oda_adi = f"💬 {hedef_ad}"
     c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (%s, %s, 'ozel', '') ON CONFLICT (oda_kodu) DO NOTHING", (oda_kodu, oda_adi))
+    c.execute("DELETE FROM gizli_kisiler WHERE sahip_kadi=%s AND gizlenen_kadi=%s", (benim_kadi, hedef_kadi))
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "kayitli": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi, "kisi": {"kadi": hedef_kadi, "gorunen_ad": hedef_ad, "unvan": hedef_unvan or ""}})
@@ -151,7 +153,7 @@ def veriler():
     kadi = request.args.get("kadi", "")
     conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s AND kullanici_adi NOT IN (SELECT gizlenen_kadi FROM gizli_kisiler WHERE sahip_kadi=%s) ORDER BY gorunen_ad ASC", (kadi, kadi))
     kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in c.fetchall()]
     c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar ORDER BY id ASC")
     odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
@@ -178,16 +180,22 @@ def oda_olustur():
 def oda_sil():
     d = request.json
     kod = d.get("oda_kodu", "")
+    benim_kadi = d.get("benim_kadi", "").strip().lower()
     if not kod or kod == "genel":
         return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari basili tutarak silebilirsiniz."})
     conn = db_baglan()
     c = conn.cursor()
     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
-    if not kod.startswith("ozel_"):
+    if kod.startswith("ozel_") and benim_kadi:
+        parcalar = kod.replace("ozel_", "", 1).split("_")
+        for p in parcalar:
+            if p != benim_kadi:
+                c.execute("INSERT INTO gizli_kisiler (sahip_kadi, gizlenen_kadi) VALUES (%s, %s) ON CONFLICT DO NOTHING", (benim_kadi, p))
+    else:
         c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "mesaj": "Sohbet icerigi ve gecmisi kalici olarak silindi."})
+    return jsonify({"ok": True, "mesaj": "Sohbet ve kisi listeden kaldirildi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
 def oda_dogrula():
