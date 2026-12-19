@@ -323,9 +323,23 @@ async function epostaAt(veriStr) {
   alert(d.mesaj);
 }
 
-socket.on("yeni_mesaj", (m) => {
-  if (m.oda_kodu === aktifOda) mesajCiz(m);
-});
+function mesajGonder(dosyaAdi = "", dosyaYolu = "") {
+  const inp = document.getElementById("mesaj-input");
+  const metin = inp.value.trim();
+  if (!metin && !dosyaYolu) return;
+  if (!aktifKul || !aktifKul.kadi) {
+    alert("Oturum bilgisi bulunamadı, lütfen tekrar giriş yapın.");
+    return;
+  }
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    wsBaglan();
+    alert("Bağlantı yenileniyor, lütfen 2 saniye sonra tekrar Gönder'e basın.");
+    return;
+  }
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: metin, dosya_adi: dosyaAdi, dosya_yolu: dosyaYolu}));
+  inp.value = "";
+}
 
 function odaModalAc() { document.getElementById("modal-oda").classList.remove("gizli"); }
 async function odaOlustur() {
