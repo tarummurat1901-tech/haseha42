@@ -263,9 +263,24 @@ function sekmeSec(tur) {
     tumVeri.kisiler.forEach(k => {
       const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
       const unv = k.unvan ? ` - ${k.unvan}` : "";
-      alan.innerHTML += `<div class="oge" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)"><span>👤 ${k.gorunen_ad}${unv}</span><span>›</span></div>`;
+      alan.innerHTML += `
+        <div class="oge">
+          <span style="flex:1;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
+          <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
+        </div>`;
     });
   }
+}
+
+async function ozelSohbetTemizle(kod, ad) {
+  if (!confirm(`${ad} ile olan tum mesaj gecmisi kalici olarak silinsin mi?`)) return;
+  const res = await fetch("/api/oda_sil", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({oda_kodu: kod})
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+  anaEkraniAc();
 }
 
 async function rehberdenSec() {
