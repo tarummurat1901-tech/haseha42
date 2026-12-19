@@ -278,6 +278,11 @@ function sekmeSec(tur) {
         numaraSorgula(secilenTel);
         return;
       }
+    } catch (e) {}
+  }
+  alert("Rehber secimi icin uygulamayi Google Chrome uzerinden acip 'Uygulamayi Yukle' secenegiyle kurun veya numarayi alttaki kutuya yazin.");
+}
+
 async function numaraSorgula(hamTel) {
   const temiz = (hamTel || "").replace(/\D/g, "");
   const son10 = temiz.length >= 10 ? temiz.slice(-10) : temiz;
@@ -362,131 +367,7 @@ async function mesajSil(id) {
   const el = document.getElementById(`msg-${id}`);
   if (el) el.remove();
 }
-
-  async function rehberdenSec() {
-  if ("contacts" in navigator && "ContactsManager" in window) {
-    try {
-      const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
-      if (kisiler && kisiler.length > 0 && kisiler[0].tel && kisiler[0].tel.length > 0) {
-        const secilenTel = kisiler[0].tel[0];
-        document.getElementById("manuel-tel").value = secilenTel;
-        numaraSorgula(secilenTel);
-        return;
-      }
-    } catch (e) {}
-  }
-  alert("Rehber secimi icin uygulamayi Google Chrome uzerinden acip 'Uygulamayi Yukle' secenegiyle kurun veya numarayi alttaki kutuya yazin.");
-}
-
-async function numaraSorgula(hamTel) {
-  const temiz = (hamTel || "").replace(/\D/g, "");
-  const son10 = temiz.length >= 10 ? temiz.slice(-10) : temiz;
-  if (son10.length < 10) return alert("Lutfen basinda 0 olmadan 10 haneli telefon numarasi girin (Orn: 5011506347).");
-  const res = await fetch("/api/numara_kontrol", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({benim_kadi: aktifKul.kadi, telefon: son10})
-  });
-  const d = await res.json();
-  if (!d.ok) return alert(d.mesaj);
-  if (d.kayitli) {
-    odayaGir(d.oda_kodu, d.oda_adi, false);
-  } else {
-    const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
-    const alan = document.getElementById("liste-alani");
-    const eski = document.getElementById("davet-sonuc");
-    if (eski) eski.remove();
-    alan.insertAdjacentHTML("afterbegin", `
-      <div id="davet-sonuc" style="padding:14px; background:#fff8e1; border-bottom:2px solid #ffb300;">
-        <div style="font-weight:bold; color:#e65100; margin-bottom:6px;">⚠️ 0${son10} numarasinda HaSeHa Mesaj kurulu degil.</div>
-        <input type="text" id="davet-link-inp" value="${apkAdres}" readonly style="background:#fff; font-size:12px;">
-        <div style="display:flex; gap:6px; margin-top:6px;">
-          <button onclick="linkiKopyala()" style="background:#075e54; margin:0;">📋 Linki Kopyala</button>
-          <button onclick="davetEpostaAt()" style="background:#1f4e78; margin:0;">✉️ E-Posta ile At</button>
-        </div>
-      </div>
-    `);
-  }
-}
-
-function linkiKopyala() {
-  const inp = document.getElementById("davet-link-inp");
-  inp.select();
-  inp.setSelectionRange(0, 99999);
-  document.execCommand("copy");
-  alert("Indirme linki panoya kopyalandi!");
-}
-
-async function davetEpostaAt() {
-  const alici = prompt("Davet gonderilecek kisinin E-Posta adresi:");
-  if (!alici) return;
-  const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
-  const res = await fetch("/api/eposta_gonder", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-      alici: alici,
-      konu: "HaSeHa Mesaj Uygulama Daveti",
-      icerik: `Merhaba,\n\nSeninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Android uygulamasini asagidaki baglantidan indirip kurabilirsin:\n\n${apkAdres}`,
-      dosya_yolu: ""
-    })
-  });
-  const d = await res.json();
-  alert(d.mesaj);
-}
-
-async function odayaGir(kod, ad, kilitli) {
-  if (kilitli) {
-    const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
-    if (p === null) return;
-    const r = await fetch("/api/oda_dogrula", {
-      method: "POST", headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({oda_kodu: kod, sifre: p})
-    });
-    const d = await r.json();
-    if (!d.ok) return alert(d.mesaj);
-  }
-  aktifOda = kod;
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({tip: "katil", oda_kodu: kod}));
-  }
-  document.getElementById("ana-ekran").classList.add("gizli");
-  document.getElementById("sohbet-alani").classList.remove("gizli");
-  document.getElementById("sohbet-baslik").innerText = ad;
-  document.getElementById("btn-oda-sil").classList.toggle("gizli", kod === "genel");
-  const res = await fetch(`/api/mesajlar/${kod}`);
-  const liste = await res.json();
-  const kutu = document.getElementById("mesajlar");
-  kutu.innerHTML = "";
-  liste.forEach(mesajCiz);
-}
-
-function listeyeDon() {
-  aktifOda = null;
-  anaEkraniAc();
-}
-
-async function sohbetiSil() {
-  if (!aktifOda || aktifOda === "genel") return;
-  if (!confirm("Bu sohbet odasi ve icindeki tum mesajlar kalici olarak silinsin mi?")) return;
-  const res = await fetch("/api/oda_sil", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({oda_kodu: aktifOda})
-  });
-  const d = await res.json();
-  alert(d.mesaj);
-  if (d.ok) listeyeDon();
-}
-
-async function mesajSil(id) {
-  if (!confirm("Bu mesaj herkesten silinsin mi?")) return;
-  await fetch("/api/mesaj_sil", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({id: id, oda_kodu: aktifOda})
-  });
-  const el = document.getElementById(`msg-${id}`);
-  if (el) el.remove();
-}
-
-  function mesajCiz(m) {
+function mesajCiz(m) {
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
   const benMi = m.kadi === aktifKul.kadi;
@@ -637,3 +518,4 @@ if ('serviceWorker' in navigator) {
 </script>
 </body>
 </html>
+
