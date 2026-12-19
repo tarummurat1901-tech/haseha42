@@ -1,7 +1,7 @@
 import os
 import re
 import json
-import sqlite3
+import psycopg2
 import hashlib
 import smtplib
 from email.message import EmailMessage
@@ -17,7 +17,10 @@ os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 
 sock = Sock(app)
 bagli_istemciler = {}
-DB_NAME = "mesajlasma.db"
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+def db_baglan():
+    return psycopg2.connect(DATABASE_URL)
 
 def sifre_hash(sifre):
     return hashlib.sha256(sifre.strip().encode("utf-8")).hexdigest()
@@ -27,17 +30,13 @@ def tel_temizle(tel):
     return rakamlar[-10:] if len(rakamlar) >= 10 else rakamlar
 
 def db_baslat():
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("CREATE TABLE IF NOT EXISTS kullanicilar (id INTEGER PRIMARY KEY AUTOINCREMENT, kullanici_adi TEXT UNIQUE, sifre TEXT, gorunen_ad TEXT, unvan TEXT, kurtarma_kodu TEXT, telefon TEXT DEFAULT '')")
-    try:
-        c.execute("ALTER TABLE kullanicilar ADD COLUMN telefon TEXT DEFAULT ''")
-    except sqlite3.OperationalError:
-        pass
-    c.execute("CREATE TABLE IF NOT EXISTS odalar (id INTEGER PRIMARY KEY AUTOINCREMENT, oda_kodu TEXT UNIQUE, oda_adi TEXT, tur TEXT, gizli_sifre TEXT DEFAULT '')")
-    c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id INTEGER PRIMARY KEY AUTOINCREMENT, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS kullanicilar (id SERIAL PRIMARY KEY, kullanici_adi TEXT UNIQUE, sifre TEXT, gorunen_ad TEXT, unvan TEXT, kurtarma_kodu TEXT, telefon TEXT DEFAULT '')")
+    c.execute("CREATE TABLE IF NOT EXISTS odalar (id SERIAL PRIMARY KEY, oda_kodu TEXT UNIQUE, oda_adi TEXT, tur TEXT, gizli_sifre TEXT DEFAULT '')")
+    c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id SERIAL PRIMARY KEY, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
-    c.execute("INSERT OR IGNORE INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES ('genel', '📢 Genel Sohbet Odasi', 'genel', '')")
+    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES ('genel', '📢 Genel Sohbet Odasi', 'genel', '') ON CONFLICT (oda_kodu) DO NOTHING")
     conn.commit()
     conn.close()
 
@@ -67,13 +66,13 @@ def kayit():
     if not kadi or not sifre or not telefon:
         return jsonify({"ok": False, "mesaj": "Kullanici adi, telefon numarasi ve sifre zorunludur."})
     try:
-        conn = sqlite3.connect(DB_NAME)
+        conn = db_baglan()
         c = conn.cursor()
-        c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, gorunen_ad, unvan, kurtarma_kodu, telefon) VALUES (?, ?, ?, ?, ?, ?)", (kadi, sifre_hash(sifre), gorunen, unvan, kurtarma, telefon))
+        c.execute("INSERT INTO kullanicilar (kullanici_adi, sifre, gorunen_ad, unvan, kurtarma_kodu, telefon) VALUES (%s, %s, %s, %s, %s, %s)", (kadi, sifre_hash(sifre), gorunen, unvan, kurtarma, telefon))
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "mesaj": "Kayit basarili! Simdi giris yapabilirsiniz."})
-    except sqlite3.IntegrityError:
+    except psycopg2.IntegrityError:
         return jsonify({"ok": False, "mesaj": "Bu kullanici adi zaten alinmis."})
 
 @app.route("/api/giris", methods=["POST"])
@@ -81,9 +80,9 @@ def giris():
     d = request.json
     kadi = d.get("kullanici_adi", "").strip().lower()
     sifre = d.get("sifre", "").strip()
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi=? AND sifre=?", (kadi, sifre_hash(sifre)))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi=%s AND sifre=%s", (kadi, sifre_hash(sifre)))
     kul = c.fetchone()
     conn.close()
     if kul:
@@ -97,9 +96,9 @@ def numara_kontrol():
     aranan_tel = tel_temizle(d.get("telefon", ""))
     if len(aranan_tel) < 10:
         return jsonify({"ok": False, "mesaj": "Lutfen gecerli bir 10 haneli telefon numarasi girin."})
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE telefon=?", (aranan_tel,))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE telefon=%s", (aranan_tel,))
     hedef = c.fetchone()
     if not hedef:
         conn.close()
@@ -108,23 +107,24 @@ def numara_kontrol():
     sirali = sorted([benim_kadi, hedef_kadi])
     oda_kodu = f"ozel_{sirali[0]}_{sirali[1]}"
     oda_adi = f"💬 {hedef_ad}"
-    c.execute("INSERT OR IGNORE INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (?, ?, 'ozel', '')", (oda_kodu, oda_adi))
+    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (%s, %s, 'ozel', '') ON CONFLICT (oda_kodu) DO NOTHING", (oda_kodu, oda_adi))
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "kayitli": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi, "kisi": {"kadi": hedef_kadi, "gorunen_ad": hedef_ad, "unvan": hedef_unvan or ""}})
+
 @app.route("/api/sifre_yenile", methods=["POST"])
 def sifre_yenile():
     d = request.json
     kadi = d.get("kullanici_adi", "").strip().lower()
     kurtarma = d.get("kurtarma_kodu", "").strip()
     yeni_sifre = d.get("yeni_sifre", "").strip()
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT id FROM kullanicilar WHERE kullanici_adi=? AND kurtarma_kodu=?", (kadi, kurtarma))
+    c.execute("SELECT id FROM kullanicilar WHERE kullanici_adi=%s AND kurtarma_kodu=%s", (kadi, kurtarma))
     if not c.fetchone():
         conn.close()
         return jsonify({"ok": False, "mesaj": "Kullanici adi veya kurtarma kodu eslesmedi!"})
-    c.execute("UPDATE kullanicilar SET sifre=? WHERE kullanici_adi=?", (sifre_hash(yeni_sifre), kadi))
+    c.execute("UPDATE kullanicilar SET sifre=%s WHERE kullanici_adi=%s", (sifre_hash(yeni_sifre), kadi))
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "mesaj": "Sifreniz basariyla yenilendi!"})
@@ -136,12 +136,12 @@ def profil_guncelle():
     gorunen = d.get("gorunen_ad", "").strip() or kadi
     unvan = d.get("unvan", "").strip()
     telefon = tel_temizle(d.get("telefon", ""))
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
     if telefon:
-        c.execute("UPDATE kullanicilar SET gorunen_ad=?, unvan=?, telefon=? WHERE kullanici_adi=?", (gorunen, unvan, telefon, kadi))
+        c.execute("UPDATE kullanicilar SET gorunen_ad=%s, unvan=%s, telefon=%s WHERE kullanici_adi=%s", (gorunen, unvan, telefon, kadi))
     else:
-        c.execute("UPDATE kullanicilar SET gorunen_ad=?, unvan=? WHERE kullanici_adi=?", (gorunen, unvan, kadi))
+        c.execute("UPDATE kullanicilar SET gorunen_ad=%s, unvan=%s WHERE kullanici_adi=%s", (gorunen, unvan, kadi))
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "gorunen_ad": gorunen, "unvan": unvan, "telefon": telefon})
@@ -149,9 +149,9 @@ def profil_guncelle():
 @app.route("/api/veriler", methods=["GET"])
 def veriler():
     kadi = request.args.get("kadi", "")
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != ? ORDER BY gorunen_ad ASC", (kadi,))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
     kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in c.fetchall()]
     c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar ORDER BY id ASC")
     odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
@@ -167,9 +167,9 @@ def oda_olustur():
         return jsonify({"ok": False, "mesaj": "Oda adi bos olamaz."})
     kod = ("gizli_" if gizli_sifre else "grup_") + datetime.now().strftime("%Y%m%d%H%M%S")
     tur = "gizli" if gizli_sifre else "grup"
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (?, ?, ?, ?)", (kod, adi, tur, sifre_hash(gizli_sifre) if gizli_sifre else ""))
+    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (%s, %s, %s, %s)", (kod, adi, tur, sifre_hash(gizli_sifre) if gizli_sifre else ""))
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "oda_kodu": kod, "oda_adi": adi, "tur": tur, "kilitli": bool(gizli_sifre)})
@@ -180,10 +180,10 @@ def oda_sil():
     kod = d.get("oda_kodu", "")
     if not kod or kod == "genel":
         return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari silebilirsiniz."})
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("DELETE FROM mesajlar WHERE oda_kodu=?", (kod,))
-    c.execute("DELETE FROM odalar WHERE oda_kodu=?", (kod,))
+    c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
+    c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
     return jsonify({"ok": True, "mesaj": "Sohbet odasi ve gecmisi silindi."})
@@ -193,9 +193,9 @@ def oda_dogrula():
     d = request.json
     kod = d.get("oda_kodu", "")
     girilen = d.get("sifre", "").strip()
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT gizli_sifre FROM odalar WHERE oda_kodu=?", (kod,))
+    c.execute("SELECT gizli_sifre FROM odalar WHERE oda_kodu=%s", (kod,))
     row = c.fetchone()
     conn.close()
     if row and (row[0] == "" or row[0] == sifre_hash(girilen)):
@@ -204,135 +204,9 @@ def oda_dogrula():
 
 @app.route("/api/mesajlar/<oda_kodu>")
 def oda_mesajlari(oda_kodu):
-    conn = sqlite3.connect(DB_NAME)
+    conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih FROM mesajlar WHERE oda_kodu=? ORDER BY id ASC LIMIT 200", (oda_kodu,))
+    c.execute("SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih FROM mesajlar WHERE oda_kodu=%s ORDER BY id ASC LIMIT 200", (oda_kodu,))
     liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6]} for r in c.fetchall()]
     conn.close()
     return jsonify(liste)
-
-@app.route("/api/mesaj_sil", methods=["POST"])
-def mesaj_sil():
-    d = request.json
-    mid = d.get("id")
-    oda = d.get("oda_kodu", "")
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("DELETE FROM mesajlar WHERE id=?", (mid,))
-    conn.commit()
-    conn.close()
-    paket = json.dumps({"tip": "mesaj_silindi", "id": mid, "oda_kodu": oda})
-    for istemci, istemci_odasi in list(bagli_istemciler.items()):
-        if istemci_odasi == oda:
-            try:
-                istemci.send(paket)
-            except Exception:
-                pass
-    return jsonify({"ok": True})
-
-@app.route("/api/dosya_yukle", methods=["POST"])
-def dosya_yukle():
-    if "dosya" not in request.files:
-        return jsonify({"ok": False})
-    f = request.files["dosya"]
-    if not f.filename:
-        return jsonify({"ok": False})
-    guvenli_ad = datetime.now().strftime("%Y%m%d_%H%M%S_") + secure_filename(f.filename)
-    f.save(os.path.join(app.config["UPLOAD_FOLDER"], guvenli_ad))
-    return jsonify({"ok": True, "dosya_adi": f.filename, "dosya_yolu": f"/uploads/{guvenli_ad}"})
-
-@app.route("/api/smtp_kaydet", methods=["POST"])
-def smtp_kaydet():
-    d = request.json
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    for k in ["smtp_kul", "smtp_sif", "smtp_srv", "smtp_prt"]:
-        if k in d:
-            c.execute("INSERT OR REPLACE INTO ayarlar (anahtar, deger) VALUES (?, ?)", (k, str(d[k]).strip()))
-    conn.commit()
-    conn.close()
-    return jsonify({"ok": True, "mesaj": "E-posta sunucu ayarlari kaydedildi."})
-
-@app.route("/api/eposta_gonder", methods=["POST"])
-def eposta_gonder():
-    d = request.json
-    alici = d.get("alici", "").strip()
-    konu = d.get("konu", "Sohbet Paylasimi")
-    icerik = d.get("icerik", "")
-    dosya_yolu = d.get("dosya_yolu", "")
-    conn = sqlite3.connect(DB_NAME)
-    c = conn.cursor()
-    c.execute("SELECT anahtar, deger FROM ayarlar")
-    ayar = dict(c.fetchall())
-    conn.close()
-    smtp_kul = ayar.get("smtp_kul", "")
-    smtp_sif = ayar.get("smtp_sif", "")
-    smtp_srv = ayar.get("smtp_srv", "https://gmail.com")
-    smtp_prt = int(ayar.get("smtp_prt", "587"))
-    if not smtp_kul or not smtp_sif:
-        return jsonify({"ok": False, "mesaj": "Once Ayarlar menusunden Gonderici E-Posta (SMTP) bilgilerini kaydedin."})
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = konu
-        msg["From"] = smtp_kul
-        msg["To"] = alici
-        msg.set_content(icerik or "Ekli dosya sohbet uygulamasindan gonderilmistir.")
-        if dosya_yolu:
-            tam_yol = os.path.join(app.config["UPLOAD_FOLDER"], os.path.basename(dosya_yolu))
-            if os.path.exists(tam_yol):
-                with open(tam_yol, "rb") as fp:
-                    msg.add_attachment(fp.read(), maintype="application", subtype="octet-stream", filename=os.path.basename(tam_yol))
-        with smtplib.SMTP(smtp_srv, smtp_prt) as srv:
-            srv.starttls()
-            srv.login(smtp_kul, smtp_sif)
-            srv.send_message(msg)
-        return jsonify({"ok": True, "mesaj": f"E-posta {alici} adresine gonderildi!"})
-    except Exception as e:
-        return jsonify({"ok": False, "mesaj": f"E-posta hatasi: {e}"})
-
-@sock.route("/ws")
-def websocket_baglanti(ws):
-    bagli_istemciler[ws] = None
-    try:
-        while True:
-            ham = ws.receive()
-            if not ham:
-                break
-            veri = json.loads(ham)
-            if veri.get("tip") == "katil":
-                bagli_istemciler[ws] = veri.get("oda_kodu")
-            elif veri.get("tip") == "mesaj":
-                oda = veri["oda_kodu"]
-                kadi = veri["kadi"]
-                etiket = veri["etiket"]
-                icerik = veri.get("icerik", "").strip()
-                dosya_adi = veri.get("dosya_adi", "")
-                dosya_yolu = veri.get("dosya_yolu", "")
-                tarih = datetime.now().strftime("%d.%m.%Y %H:%M")
-                conn = sqlite3.connect(DB_NAME)
-                c = conn.cursor()
-                c.execute("INSERT INTO mesajlar (oda_kodu, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih) VALUES (?, ?, ?, ?, ?, ?, ?)", (oda, kadi, etiket, icerik, dosya_adi, dosya_yolu, tarih))
-                mid = c.lastrowid
-                conn.commit()
-                conn.close()
-                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
-                for istemci, istemci_odasi in list(bagli_istemciler.items()):
-                    if istemci_odasi == oda:
-                        try:
-                            istemci.send(paket)
-                        except Exception:
-                            pass
-    finally:
-        bagli_istemciler.pop(ws, None)
-
-@app.route('/.well-known/assetlinks.json')
-def assetlinks():
-    return app.response_class(
-        response='[{"relation": ["delegate_permission/common.handle_all_urls"], "target": {"namespace": "android_app", "package_name": "com.onrender.haseha42_1.twa", "sha256_cert_fingerprints": ["21:27:DB:01:CB:3F:A8:AC:51:02:88:93:72:42:BB:BD:EC:A9:EB:A5:DB:E7:07:6F:AB:1E:C6:75:E9:43:7F:88"]}}]',
-        status=200,
-        mimetype='application/json'
-    )
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port, debug=False)
