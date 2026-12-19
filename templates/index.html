@@ -171,8 +171,6 @@ function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "") {
         body: metin || "Yeni bir dosya veya konum gonderildi.",
         icon: "/static/ikon.png",
         badge: "/static/ikon.png",
-        tag: "haseha-mesaj",
-        renotify: true,
         data: { oda_kodu: odaKodu, oda_adi: odaAdi }
       });
     });
