@@ -409,17 +409,14 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
     conn.close()
     if not aboneler or "vapid_private" not in anahtarlar:
         return
-    priv_b64 = anahtarlar["vapid_private"]
-    pad = "=" * ((4 - len(priv_b64) % 4) % 4)
-    priv_int = int.from_bytes(base64.urlsafe_b64decode(priv_b64 + pad), "big")
-    ec_key = ec.derive_private_key(priv_int, ec.SECP256R1())
-    pem_key = ec_key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.TraditionalOpenSSL, serialization.NoEncryption()).decode("utf-8")
+    vapid_obj = Vapid.from_raw(anahtarlar["vapid_private"].encode("utf-8"))
     veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket})
     for kadi_alici, ab_json in aboneler:
         try:
-            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=pem_key, vapid_claims={"sub": "mailto:destek@haseha.app"})
+            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=vapid_obj, vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
+
 @app.route("/api/push_test", methods=["POST"])
 def push_test():
     kadi = request.json.get("kadi", "").strip().lower()
@@ -432,6 +429,12 @@ def push_test():
     conn.close()
     if not row:
         return jsonify({"mesaj": "HATA: Telefon aboneligi veritabaninda kayitli degil!"})
+    try:
+        vapid_obj = Vapid.from_raw(anahtarlar["vapid_private"].encode("utf-8"))
+        webpush(subscription_info=json.loads(row[0]), data=json.dumps({"baslik": "🔔 Test Basarili!", "metin": "Uygulama kapaliyken de bildirimler calisiyor.", "oda_kodu": "genel", "oda_adi": "Genel"}), vapid_private_key=vapid_obj, vapid_claims={"sub": "mailto:destek@haseha.app"})
+        return jsonify({"mesaj": "BASARILI: Google Push sunucusuna bildirim iletildi!"})
+    except Exception as e:
+        return jsonify({"mesaj": f"SUNUCU HATASI: {e}"})
     try:
         priv_b64 = anahtarlar["vapid_private"]
         pad = "=" * ((4 - len(priv_b64) % 4) % 4)
