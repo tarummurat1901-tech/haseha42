@@ -252,57 +252,79 @@ function sekmeSec(tur) {
   } else {
     alan.innerHTML += `
       <div class="rehber-kutu">
-        <button onclick="rehberdenSec()" style="margin-top:0; background:#075e54;">📱 Telefon Rehberinden Kisi Sec</button>
-        <div style="display:flex; gap:6px; margin-top:8px;">
-          <input type="tel" id="manuel-tel" placeholder="Veya numara yazin (05xx...)" style="margin:0;">
-          <button onclick="numaraSorgula(document.getElementById('manuel-tel').value)" style="width:auto; margin:0; padding:0 16px;">Bul / Davet</button>
-        </div>
-      </div>`;
-    tumVeri.kisiler.forEach(k => {
-      const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
-      const unv = k.unvan ? ` - ${k.unvan}` : "";
-      alan.innerHTML += `<div class="oge" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)"><span>👤 ${k.gorunen_ad}${unv}</span><span>›</span></div>`;
-    });
-  }
-}
-
-  async function rehberdenSec() {
+async function rehberdenSec() {
   if ("contacts" in navigator && "ContactsManager" in window) {
     try {
       const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
       if (kisiler && kisiler.length > 0 && kisiler[0].tel && kisiler[0].tel.length > 0) {
         const secilenTel = kisiler[0].tel[0];
-        const secilenAd = (kisiler[0].name && kisiler[0].name[0]) ? kisiler[0].name[0] : secilenTel;
         document.getElementById("manuel-tel").value = secilenTel;
-        numaraSorgula(secilenTel, secilenAd);
+        numaraSorgula(secilenTel);
+        return;
       }
-    } catch (e) {
-      alert("Rehber secimi iptal edildi veya cihaz izin vermedi. Numarayi alttaki kutuya yazabilirsiniz.");
-    }
+    } catch (e) {}
+  }
+  if (confirm("Bu uygulama penceresi telefon rehberine doğrudan erişimi kısıtlıyor. Rehberi Google Chrome üzerinden açıp kişi seçmek ister misiniz? (İptal derseniz numarayı alttaki kutuya yazabilirsiniz)")) {
+    window.open(location.href, "_system");
   } else {
-    alert("Bu cihazda dogrudan rehber penceresi desteklenmiyor; numarayi alttaki kutuya yazarak sorgulayabilirsiniz.");
+    document.getElementById("manuel-tel").focus();
   }
 }
 
-  async function numaraSorgula(hamTel, kisiAdi = "") {
+async function numaraSorgula(hamTel) {
   const temiz = (hamTel || "").replace(/\D/g, "");
-  if (temiz.length < 10) return alert("Lutfen en az 10 haneli gecerli bir telefon numarasi girin.");
+  const son10 = temiz.length >= 10 ? temiz.slice(-10) : temiz;
+  if (son10.length < 10) return alert("Lutfen basinda 0 olmadan 10 haneli telefon numarasi girin (Orn: 5011506347).");
   const res = await fetch("/api/numara_kontrol", {
     method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({benim_kadi: aktifKul.kadi, telefon: temiz})
+    body: JSON.stringify({benim_kadi: aktifKul.kadi, telefon: son10})
   });
   const d = await res.json();
   if (!d.ok) return alert(d.mesaj);
   if (d.kayitli) {
     odayaGir(d.oda_kodu, d.oda_adi, false);
   } else {
-    const isim = kisiAdi || temiz;
     const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
-    if (navigator.clipboard) {
-      try { await navigator.clipboard.writeText(apkAdres); } catch (e) {}
-    }
-    alert(`${isim} kisisinde HaSeHa Mesaj kurulu degil.\n\nUygulama indirme linki panoya kopyalandi! Simdi WhatsApp veya istediginiz yerden yapistirip gonderebilirsiniz.`);
+    const alan = document.getElementById("liste-alani");
+    const eski = document.getElementById("davet-sonuc");
+    if (eski) eski.remove();
+    alan.insertAdjacentHTML("afterbegin", `
+      <div id="davet-sonuc" style="padding:14px; background:#fff8e1; border-bottom:2px solid #ffb300;">
+        <div style="font-weight:bold; color:#e65100; margin-bottom:6px;">⚠️ 0${son10} numarasinda HaSeHa Mesaj kurulu degil.</div>
+        <input type="text" id="davet-link-inp" value="${apkAdres}" readonly style="background:#fff; font-size:12px;">
+        <div style="display:flex; gap:6px; margin-top:6px;">
+          <button onclick="linkiKopyala()" style="background:#075e54; margin:0;">📋 Linki Kopyala</button>
+          <button onclick="davetEpostaAt()" style="background:#1f4e78; margin:0;">✉️ E-Posta ile At</button>
+        </div>
+      </div>
+    `);
   }
+}
+
+function linkiKopyala() {
+  const inp = document.getElementById("davet-link-inp");
+  inp.select();
+  inp.setSelectionRange(0, 99999);
+  document.execCommand("copy");
+  alert("Indirme linki panoya kopyalandi!");
+}
+
+async function davetEpostaAt() {
+  const alici = prompt("Davet gonderilecek kisinin E-Posta adresi:");
+  if (!alici) return;
+  const apkAdres = "https://github.com" + "/tarummurat1901-tech/haseha42/releases/download/v1.0/Haseha.Chat.apk";
+  const res = await fetch("/api/eposta_gonder", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({
+      alici: alici,
+      konu: "HaSeHa Mesaj Uygulama Daveti",
+      icerik: `Merhaba,\n\nSeninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Android uygulamasini asagidaki baglantidan indirip kurabilirsin:\n\n${apkAdres}`,
+      dosya_yolu: ""
+    })
+  });
+  const d = await res.json();
+  alert(d.mesaj);
+}
 
   }
  async function odayaGir(kod, ad, kilitli) {
