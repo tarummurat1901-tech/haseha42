@@ -268,19 +268,22 @@ function sekmeSec(tur) {
   }
 }
 
-  async function rehberdenSec() {
+async function rehberdenSec() {
   if ("contacts" in navigator && "ContactsManager" in window) {
     try {
       const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
       if (kisiler && kisiler.length > 0 && kisiler[0].tel && kisiler[0].tel.length > 0) {
         const secilenTel = kisiler[0].tel[0];
         document.getElementById("manuel-tel").value = secilenTel;
-        numaraSorgula(secilenTel);
+        await numaraSorgula(secilenTel);
         return;
       }
-    } catch (e) {}
+    } catch (e) {
+      alert("Rehber secimi iptal edildi.");
+      return;
+    }
   }
-  alert("Rehber secimi icin uygulamayi Google Chrome uzerinden acip 'Uygulamayi Yukle' secenegiyle kurun veya numarayi alttaki kutuya yazin.");
+  alert("Bu cihaz rehber secimini desteklemiyor; numarayi alttaki kutuya yazip 'Bul / Davet' butonuna basin.");
 }
 
 async function numaraSorgula(hamTel) {
@@ -294,6 +297,8 @@ async function numaraSorgula(hamTel) {
   const d = await res.json();
   if (!d.ok) return alert(d.mesaj);
   if (d.kayitli) {
+    const vRes = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
+    tumVeri = await vRes.json();
     odayaGir(d.oda_kodu, d.oda_adi, false);
   } else {
     const alan = document.getElementById("liste-alani");
