@@ -142,6 +142,44 @@
 </div>
 
  <script>
+function bildirimSesiCal() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AudioCtx();
+    const simdi = ctx.currentTime;
+    const notalar = [587.33, 880.0];
+    notalar.forEach((frekans, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(frekans, simdi + i * 0.14);
+      gain.gain.setValueAtTime(0.25, simdi + i * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, simdi + i * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(simdi + i * 0.14);
+      osc.stop(simdi + i * 0.14 + 0.36);
+    });
+  } catch (e) {}
+}
+
+function telefonBildirimiGoster(baslik, metin) {
+  bildirimSesiCal();
+  if ("Notification" in window && Notification.permission === "granted") {
+    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+      navigator.serviceWorker.ready.then((reg) => {
+        reg.showNotification(baslik, {
+          body: metin || "Yeni bir dosya veya konum gonderildi.",
+          icon: "/static/ikon.png",
+          badge: "/static/ikon.png",
+          vibrate: [200, 100, 200]
+        });
+      });
+    } else {
+      new Notification(baslik, { body: metin, icon: "/static/ikon.png" });
+    }
+  }
+}
 let ws = null;
 function wsBaglan() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -156,7 +194,10 @@ function wsBaglan() {
       if (el) el.remove();
       return;
     }
-    if (m.oda_kodu === aktifOda) mesajCiz(m);
+    if (aktifKul && m.kadi !== aktifKul.kadi) {
+      telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`);
+    }
+if (m.oda_kodu === aktifOda) mesajCiz(m);
   };
   ws.onclose = () => setTimeout(wsBaglan, 2000);
 }
@@ -255,6 +296,10 @@ window.addEventListener("popstate", () => {
 
 async function anaEkraniAc(geriGeldi = false) {
   if (!geriGeldi) history.pushState({sayfa: "ana"}, "");
+   if ("Notification" in window && Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+  if (ws && ws.readyState === WebSocket.OPEN && aktifKul) ws.send(JSON.stringify({tip: "kimlik", kadi: aktifKul.kadi}));
   document.getElementById("giris-ekrani").classList.add("gizli");
   document.getElementById("sohbet-alani").classList.add("gizli");
   document.getElementById("ana-ekran").classList.remove("gizli");
