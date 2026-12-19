@@ -94,7 +94,9 @@
 <div id="sohbet-alani" class="gizli">
   <div class="ust-bar">
     <div style="display:flex; align-items:center; gap:8px;">
-      <button onclick="listeyeDon()" style="margin:0;">←</button>
+      <button onclick="listeyeDon()" style="margin:0; padding:6px 12px; background:#0b7a6c; border-radius:8px; display:flex; align-items:center; justify-content:center;" title="Geri">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+      </button>
       <span id="sohbet-baslik">Oda</span>
     </div>
     <button id="btn-oda-sil" onclick="sohbetiSil()" style="background:#c62828;" title="Sohbeti Sil">🗑️</button>
@@ -230,7 +232,29 @@ function cikisYap() {
 }
 
 let tumVeri = {odalar: [], kisiler: []};
-async function anaEkraniAc() {
+window.addEventListener("popstate", () => {
+  const modalOda = document.getElementById("modal-oda");
+  const modalAyar = document.getElementById("modal-ayar");
+  if (!modalOda.classList.contains("gizli")) {
+    modalOda.classList.add("gizli");
+    return;
+  }
+  if (!modalAyar.classList.contains("gizli")) {
+    modalAyar.classList.add("gizli");
+    return;
+  }
+  if (aktifOda) {
+    aktifOda = null;
+    anaEkraniAc(true);
+    return;
+  }
+  if (document.getElementById("tab-kisiler").classList.contains("aktif")) {
+    sekmeSec("odalar", true);
+  }
+});
+
+async function anaEkraniAc(geriGeldi = false) {
+  if (!geriGeldi) history.pushState({sayfa: "ana"}, "");
   document.getElementById("giris-ekrani").classList.add("gizli");
   document.getElementById("sohbet-alani").classList.add("gizli");
   document.getElementById("ana-ekran").classList.remove("gizli");
@@ -238,10 +262,11 @@ async function anaEkraniAc() {
   document.getElementById("ust-kimlik").innerText = aktifKul.gorunen_ad + unvanYazi;
   const res = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
   tumVeri = await res.json();
-  sekmeSec("odalar");
+  sekmeSec("odalar", true);
 }
 
-function sekmeSec(tur) {
+function sekmeSec(tur, geriGeldi = false) {
+  if (tur === "kisiler" && !geriGeldi) history.pushState({sayfa: "kisiler"}, "");
   document.getElementById("tab-odalar").classList.toggle("aktif", tur === "odalar");
   document.getElementById("tab-kisiler").classList.toggle("aktif", tur === "kisiler");
   const alan = document.getElementById("liste-alani");
