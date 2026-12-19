@@ -165,24 +165,17 @@ function bildirimSesiCal() {
 
 function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "") {
   bildirimSesiCal();
-  if ("Notification" in window && Notification.permission === "granted") {
-    const secenekler = {
-      body: metin || "Yeni bir dosya veya konum gonderildi.",
-      icon: "/static/ikon.png",
-      badge: "/static/ikon.png",
-           data: { oda_kodu: odaKodu, oda_adi: odaAdi }
-    };
-    if (navigator.serviceWorker && navigator.serviceWorker.controller) {
-      navigator.serviceWorker.ready.then((reg) => {
-        reg.showNotification(baslik, secenekler);
+  if ("Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.ready.then((reg) => {
+      reg.showNotification(baslik, {
+        body: metin || "Yeni bir dosya veya konum gonderildi.",
+        icon: "/static/ikon.png",
+        badge: "/static/ikon.png",
+        tag: "haseha-mesaj",
+        renotify: true,
+        data: { oda_kodu: odaKodu, oda_adi: odaAdi }
       });
-    } else {
-      const n = new Notification(baslik, secenekler);
-      n.onclick = () => {
-        window.focus();
-        if (odaKodu) odayaGir(odaKodu, odaAdi || baslik, false);
-      };
-    }
+    });
   }
 }
 
