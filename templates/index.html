@@ -163,22 +163,36 @@ function bildirimSesiCal() {
   } catch (e) {}
 }
 
-function telefonBildirimiGoster(baslik, metin) {
+function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "") {
   bildirimSesiCal();
   if ("Notification" in window && Notification.permission === "granted") {
+    const secenekler = {
+      body: metin || "Yeni bir dosya veya konum gonderildi.",
+      icon: "/static/ikon.png",
+      badge: "/static/ikon.png",
+      vibrate:,
+      data: { oda_kodu: odaKodu, oda_adi: odaAdi }
+    };
     if (navigator.serviceWorker && navigator.serviceWorker.controller) {
       navigator.serviceWorker.ready.then((reg) => {
-        reg.showNotification(baslik, {
-          body: metin || "Yeni bir dosya veya konum gonderildi.",
-          icon: "/static/ikon.png",
-          badge: "/static/ikon.png",
-          vibrate: [200, 100, 200]
-        });
+        reg.showNotification(baslik, secenekler);
       });
     } else {
-      new Notification(baslik, { body: metin, icon: "/static/ikon.png" });
+      const n = new Notification(baslik, secenekler);
+      n.onclick = () => {
+        window.focus();
+        if (odaKodu) odayaGir(odaKodu, odaAdi || baslik, false);
+      };
     }
   }
+}
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    if (event.data && event.data.tip === "bildirim_tiklandi" && event.data.oda_kodu) {
+      odayaGir(event.data.oda_kodu, event.data.oda_adi || "Sohbet", false);
+    }
+  });
 }
 let ws = null;
 function wsBaglan() {
@@ -195,7 +209,7 @@ function wsBaglan() {
       return;
     }
     if (aktifKul && m.kadi !== aktifKul.kadi) {
-      telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`);
+     telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket);
     }
 if (m.oda_kodu === aktifOda) mesajCiz(m);
   };
@@ -308,6 +322,13 @@ async function anaEkraniAc(geriGeldi = false) {
   const res = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
   tumVeri = await res.json();
   sekmeSec("odalar", true);
+      const params = new URLSearchParams(location.search);
+  if (params.get("oda")) {
+    const hedefOda = params.get("oda");
+    const hedefAd = params.get("ad") || "Sohbet";
+    history.replaceState({}, "", "/");
+    odayaGir(hedefOda, hedefAd, false);
+  }
 }
 
 function sekmeSec(tur, geriGeldi = false) {
