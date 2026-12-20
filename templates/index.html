@@ -483,69 +483,81 @@ function kisileriFiltrele(aranan) {
   const q = (aranan || "").toLowerCase().trim();
   listeKutu.innerHTML = "";
 
-  const birlesikMap = new Map();
+  const kullananMap = new Map();
   tumVeri.kisiler.forEach(k => {
     const tel = (k.telefon || "").slice(-10);
-    birlesikMap.set(tel || k.kadi, {
-      kullaniyor: true,
+    kullananMap.set(tel || k.kadi, {
       kadi: k.kadi,
       gorunen_ad: k.gorunen_ad,
       unvan: k.unvan || "",
       telefon: tel
     });
   });
+
+  const kullanmayanListe = [];
   rehberKisileri.forEach(r => {
-    if (!birlesikMap.has(r.telefon)) {
-      birlesikMap.set(r.telefon, {
-        kullaniyor: r.kullaniyor,
-        kadi: r.kadi,
+    if (r.kullaniyor && r.kadi) {
+      if (!kullananMap.has(r.telefon)) {
+        kullananMap.set(r.telefon, {
+          kadi: r.kadi,
+          gorunen_ad: r.gorunen_ad || r.rehber_ad,
+          unvan: r.unvan || "",
+          telefon: r.telefon
+        });
+      }
+    } else if (!kullananMap.has(r.telefon)) {
+      kullanmayanListe.push({
         gorunen_ad: r.rehber_ad,
-        unvan: r.unvan || "",
         telefon: r.telefon
       });
     }
   });
 
-  const tumListe = Array.from(birlesikMap.values()).filter(k =>
+  const kullananlar = Array.from(kullananMap.values()).filter(k =>
     (k.gorunen_ad && k.gorunen_ad.toLowerCase().includes(q)) ||
     (k.unvan && k.unvan.toLowerCase().includes(q)) ||
     (k.telefon && k.telefon.includes(q))
   );
 
-  const kullananlar = tumListe.filter(x => x.kullaniyor);
-  const kullanmayanlar = tumListe.filter(x => !x.kullaniyor);
+  const kullanmayanlar = kullanmayanListe.filter(k =>
+    (k.gorunen_ad && k.gorunen_ad.toLowerCase().includes(q)) ||
+    (k.telefon && k.telefon.includes(q))
+  );
 
-  if (tumListe.length === 0) {
-    listeKutu.innerHTML = `<div style="padding:16px; color:#777; text-align:center;">Kisi bulunamadi. Yukaridan rehberinizi ekleyebilir veya numara yazip <b>Bul / Davet</b> butonuna basabilirsiniz.</div>`;
-    return;
-  }
+  let html = "";
 
-  if (kullananlar.length > 0) {
-    listeKutu.innerHTML += `<div style="padding:8px 14px; background:#e8f5e9; color:#1b5e20; font-size:12px; font-weight:bold;">✅ HaSeHa Mesaj Kullananlar (${kullananlar.length})</div>`;
+  html += `<div style="background:#e8f5e9; border-bottom:2px solid #81c784;">`;
+  html += `<div style="padding:10px 14px; color:#1b5e20; font-size:13px; font-weight:bold;">✅ Uygulamayi Kullanan Kisiler (${kullananlar.length})</div>`;
+  if (kullananlar.length === 0) {
+    html += `<div style="padding:12px 14px; background:#fff; color:#777; font-size:13px;">Uygulamayi kullanan kisi bulunamadi.</div>`;
+  } else {
     kullananlar.forEach(k => {
       const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
       const unv = k.unvan ? ` - ${k.unvan}` : "";
-      listeKutu.innerHTML += `
-        <div class="oge">
-          <span style="flex:1;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
+      html += `
+        <div class="oge" style="background:#f9fdf9;">
+          <span style="flex:1; font-weight:500;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
           <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
         </div>`;
     });
   }
+  html += `</div>`;
 
   if (kullanmayanlar.length > 0) {
-    listeKutu.innerHTML += `<div style="padding:8px 14px; background:#fff8e1; color:#e65100; font-size:12px; font-weight:bold;">📩 Henuz Kullanmayanlar - Davet Et (${kullanmayanlar.length})</div>`;
+    html += `<div style="padding:10px 14px; background:#fff8e1; border-bottom:1px solid #ffe082; color:#e65100; font-size:13px; font-weight:bold; margin-top:6px;">📩 Henuz Kullanmayanlar - SMS Davet (${kullanmayanlar.length})</div>`;
     kullanmayanlar.forEach(k => {
-      listeKutu.innerHTML += `
+      html += `
         <div class="oge">
           <div style="flex:1;">
             <div style="font-weight:500;">${k.gorunen_ad}</div>
             <div style="font-size:12px; color:#777;">0${k.telefon}</div>
           </div>
-          <button onclick="smsDavetGonder('${k.telefon}')" style="width:auto; background:#075e54; padding:6px 12px; margin:0; font-size:12px;">💬 SMS Davet</button>
+          <button onclick="smsDavetGonder('${k.telefon}')" style="width:auto; background:#075e54; padding:7px 12px; margin:0; font-size:12px;">💬 SMS Davet</button>
         </div>`;
     });
   }
+
+  listeKutu.innerHTML = html;
 }
 
 async function ozelSohbetTemizle(kod, ad) {
@@ -587,12 +599,18 @@ async function numaraSorgula(hamTel) {
 }
 
 function smsDavetGonder(son10) {
-  const smsTel = "0" + son10;
-  const webAdres = "https://haseha42-1" + ".onrender.com";
-  const smsMetni = encodeURIComponent("Merhaba, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Uygulamayi buradan acip yukleyebilirsin: " + webAdres);
-  window.location.href = "sms:" + smsTel + "?body=" + smsMetni;
+  const temiz = (son10 || "").replace(/\D/g, "").slice(-10);
+  const smsTel = "0" + temiz;
+  const webAdres = location.origin;
+  const hamMetin = "Merhaba, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Uygulamayi buradan acip yukleyebilirsin: " + webAdres;
+  const ayrac = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+  const link = document.createElement("a");
+  link.href = "sms:" + smsTel + ayrac + "body=" + encodeURIComponent(hamMetin);
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
 }
-
 async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
     const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
