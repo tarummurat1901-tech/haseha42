@@ -153,48 +153,6 @@
 </div>
 
  <script>
-function bildirimSesiCal() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    const ctx = new AudioCtx();
-    const simdi = ctx.currentTime;
-    const notalar = [587.33, 880.0];
-    notalar.forEach((frekans, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(frekans, simdi + i * 0.14);
-      gain.gain.setValueAtTime(0.25, simdi + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.001, simdi + i * 0.14 + 0.35);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(simdi + i * 0.14);
-      osc.stop(simdi + i * 0.14 + 0.36);
-    });
-  } catch (e) {}
-}
-
-const gosterilenBildirimIdleri = new Set();
-
-function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "", mesajId = null) {
-  if (mesajId !== null && mesajId !== undefined) {
-    if (gosterilenBildirimIdleri.has(Number(mesajId))) return;
-    gosterilenBildirimIdleri.add(Number(mesajId));
-  }
-  bildirimSesiCal();
-  if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
-    navigator.serviceWorker.ready.then((reg) => {
-      reg.showNotification(baslik, {
-        body: metin || "Yeni bir dosya veya konum gonderildi.",
-        icon: "/static/ikon.png",
-        badge: "/static/ikon.png",
-        renotify: true,
-        tag: "haseha-onplan-" + Date.now(),
-        data: { oda_kodu: odaKodu, oda_adi: odaAdi }
-      });
-    });
-  }
-}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (event) => {
