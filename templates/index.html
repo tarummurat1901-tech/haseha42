@@ -153,6 +153,60 @@
 </div>
 
  <script>
+let ortakAudioCtx = null;
+function sesMotorunuUyandir() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!ortakAudioCtx) ortakAudioCtx = new AudioCtx();
+    if (ortakAudioCtx.state === "suspended") ortakAudioCtx.resume();
+  } catch (e) {}
+}
+document.addEventListener("touchstart", sesMotorunuUyandir, { passive: true });
+document.addEventListener("click", sesMotorunuUyandir, { passive: true });
+
+function bildirimSesiCal() {
+  try {
+    sesMotorunuUyandir();
+    if (!ortakAudioCtx) return;
+    const simdi = ortakAudioCtx.currentTime;
+    const notalar = [659.25, 880.0];
+    notalar.forEach((frekans, i) => {
+      const osc = ortakAudioCtx.createOscillator();
+      const gain = ortakAudioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(frekans, simdi + i * 0.14);
+      gain.gain.setValueAtTime(0.45, simdi + i * 0.14);
+      gain.gain.exponentialRampToValueAtTime(0.001, simdi + i * 0.14 + 0.35);
+      osc.connect(gain);
+      gain.connect(ortakAudioCtx.destination);
+      osc.start(simdi + i * 0.14);
+      osc.stop(simdi + i * 0.14 + 0.36);
+    });
+  } catch (e) {}
+}
+
+const gosterilenBildirimIdleri = new Set();
+
+function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "", mesajId = null) {
+  if (mesajId !== null && mesajId !== undefined) {
+    if (gosterilenBildirimIdleri.has(Number(mesajId))) return;
+    gosterilenBildirimIdleri.add(Number(mesajId));
+  }
+  bildirimSesiCal();
+  if (document.visibilityState !== "visible" && "Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
+    navigator.serviceWorker.ready.then((reg) => {
+      reg.showNotification(baslik, {
+        body: metin || "Yeni bir dosya veya konum gonderildi.",
+        icon: "/static/ikon.png",
+        badge: "/static/ikon.png",
+        silent: false,
+        renotify: true,
+        tag: "haseha-onplan-" + Date.now(),
+        data: { oda_kodu: odaKodu, oda_adi: odaAdi }
+      });
+    });
+  }
+}
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (event) => {
