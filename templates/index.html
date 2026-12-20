@@ -126,7 +126,6 @@
   <div id="modal-ayar" class="modal gizli">
   <div class="kart" style="width:100%; max-width:380px; max-height:90dvh; overflow-y:auto;">
     <h3 style="margin-top:0;">Profil & E-Posta Ayarlari</h3>
-        <button onclick="pushTestEt()" style="background:#e65100; margin-bottom:10px;">🔔 Bildirim Sistemini Test Et</button>
     <input type="text" id="p-ad" placeholder="Gorunen Isim">
     <input type="tel" id="p-tel" placeholder="Telefon Numaraniz (Orn: 05551234567)">
     <input type="text" id="p-unvan" placeholder="Unvan / Gorev (Istege bagli)">
@@ -138,8 +137,17 @@
     <input type="text" id="s-srv" value="https://gmail.com" placeholder="SMTP Sunucu">
     <input type="text" id="s-prt" value="587" placeholder="Port (587)">
     <button onclick="smtpKaydet()">E-Posta Ayarini Kaydet</button>
-    <button onclick="pushTestEt()" style="background:#e65100; margin-top:8px;">🔔 Bildirim Sistemini Test Et</button>
     <button class="ikincil" onclick="document.getElementById('modal-ayar').classList.add('gizli')">Kapat</button>
+  </div>
+</div>
+<div id="modal-mesaj-secenek" class="modal gizli" onclick="if(event.target===this) this.classList.add('gizli')">
+  <div class="kart" style="width:100%; max-width:340px; text-align:center;">
+    <h3 style="margin-top:0; font-size:16px; color:#075e54;">Mesaj Secenekleri</h3>
+    <button onclick="seciliMesajEposta()" style="background:#00695c; margin-bottom:8px;">📧 E-Posta ile Gonder</button>
+    <button onclick="seciliMesajPaylas()" style="background:#1565c0; margin-bottom:8px;">📤 Diger Uygulamalarla Paylas</button>
+    <button onclick="seciliMesajKopyala()" style="background:#455a64; margin-bottom:8px;">📋 Metni Kopyala</button>
+    <button id="btn-secili-sil" onclick="seciliMesajSil()" style="background:#c62828; margin-bottom:8px;">🗑️ Mesaji Sil</button>
+    <button class="ikincil" onclick="document.getElementById('modal-mesaj-secenek').classList.add('gizli')">Vazgec</button>
   </div>
 </div>
 
@@ -493,26 +501,76 @@ async function mesajSil(id) {
   const el = document.getElementById(`msg-${id}`);
   if (el) el.remove();
 }
+let seciliMesajObj = null;
+let basiliTutZamanlayici = null;
+
+function mesajSecenekAc(m) {
+  seciliMesajObj = m;
+  const silBtn = document.getElementById("btn-secili-sil");
+  if (silBtn) silBtn.style.display = (m.kadi === aktifKul.kadi) ? "block" : "none";
+  document.getElementById("modal-mesaj-secenek").classList.remove("gizli");
+}
+
+function seciliMesajEposta() {
+  document.getElementById("modal-mesaj-secenek").classList.add("gizli");
+  if (seciliMesajObj) {
+    const mailVeri = encodeURIComponent(JSON.stringify({icerik: seciliMesajObj.icerik, dosya_yolu: seciliMesajObj.dosya_yolu, etiket: seciliMesajObj.etiket}));
+    epostaAc(mailVeri);
+  }
+}
+
+async function seciliMesajPaylas() {
+  document.getElementById("modal-mesaj-secenek").classList.add("gizli");
+  if (!seciliMesajObj) return;
+  const tamDosyaUrl = seciliMesajObj.dosya_yolu ? (location.origin + seciliMesajObj.dosya_yolu) : "";
+  const metin = [seciliMesajObj.icerik, tamDosyaUrl].filter(Boolean).join("\n");
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "HaSeHa Mesaj", text: metin });
+    } catch (e) {}
+  } else {
+    navigator.clipboard.writeText(metin);
+    alert("Paylasim metni panoya kopyalandi!");
+  }
+}
+
+function seciliMesajKopyala() {
+  document.getElementById("modal-mesaj-secenek").classList.add("gizli");
+  if (!seciliMesajObj) return;
+  const metin = seciliMesajObj.icerik || (seciliMesajObj.dosya_yolu ? location.origin + seciliMesajObj.dosya_yolu : "");
+  navigator.clipboard.writeText(metin);
+  alert("Mesaj kopyalandi!");
+}
+
+function seciliMesajSil() {
+  document.getElementById("modal-mesaj-secenek").classList.add("gizli");
+  if (seciliMesajObj) mesajSil(seciliMesajObj.id);
+}
+
 function mesajCiz(m) {
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
-  const benMi = m.kadi === aktifKul.kadi;
+  const benim = m.kadi === aktifKul.kadi;
   let ekHtml = "";
   if (m.dosya_yolu) {
-    const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_adi);
-    ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📄 ${m.dosya_adi}</a></div>`;
+    const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_yolu);
+    ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
   }
-  const mailVeri = encodeURIComponent(JSON.stringify({icerik: m.icerik, dosya_yolu: m.dosya_yolu, etiket: m.etiket}));
-  const icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0b57d0; text-decoration:underline;">$1</a>');
+  const icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline;">$1</a>');
   const div = document.createElement("div");
   div.id = `msg-${m.id}`;
-  div.className = `balon ${benMi ? 'ben' : ''}`;
-  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span class="mail-btn" onclick="epostaAt('${mailVeri}')">✉️ E-Posta</span><span>${m.tarih}</span></div>`;
-  let basiliTimer = null;
-  div.addEventListener("touchstart", () => { basiliTimer = setTimeout(() => mesajSil(m.id), 700); });
-  div.addEventListener("touchend", () => clearTimeout(basiliTimer));
-  div.addEventListener("touchmove", () => clearTimeout(basiliTimer));
-  div.addEventListener("dblclick", () => mesajSil(m.id));
+  div.className = `balon ${benim ? 'ben' : ''}`;
+  div.style.userSelect = "none";
+  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span></div>`;
+  div.addEventListener("touchstart", () => {
+    basiliTutZamanlayici = setTimeout(() => mesajSecenekAc(m), 500);
+  }, { passive: true });
+  div.addEventListener("touchend", () => clearTimeout(basiliTutZamanlayici));
+  div.addEventListener("touchmove", () => clearTimeout(basiliTutZamanlayici));
+  div.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    mesajSecenekAc(m);
+  });
   kutu.appendChild(div);
   kutu.scrollTop = kutu.scrollHeight;
 }
