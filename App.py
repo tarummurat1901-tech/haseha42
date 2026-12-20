@@ -175,6 +175,21 @@ def veriler():
     conn.close()
     return jsonify({"kisiler": kisiler, "odalar": odalar})
 
+@app.route("/api/rehber_eslestir", methods=["POST"])
+def rehber_eslestir():
+    d = request.json
+    benim_kadi = d.get("benim_kadi", "").strip().lower()
+    numaralar = d.get("numaralar", [])
+    temiz_liste = list({tel_temizle(n) for n in numaralar if len(tel_temizle(n)) == 10})
+    if not temiz_liste:
+        return jsonify({"kayitli_teller": []})
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT RIGHT(telefon, 10), kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE RIGHT(telefon, 10) = ANY(%s) AND kullanici_adi != %s", (temiz_liste, benim_kadi))
+    eslesenler = [{"telefon": r[0], "kadi": r[1], "gorunen_ad": r[2], "unvan": r[3] or ""} for r in c.fetchall()]
+    conn.close()
+    return jsonify({"eslesenler": eslesenler})
+
 @app.route("/api/oda_olustur", methods=["POST"])
 def oda_olustur():
     d = request.json
