@@ -103,29 +103,31 @@ def giris():
         return jsonify({"ok": True, "kullanici": {"kadi": kul[0], "gorunen_ad": kul[1], "unvan": kul[2] or "", "telefon": kul[3] or ""}})
     return jsonify({"ok": False, "mesaj": "Kullanici adi veya sifre hatali!"})
 
-@app.route("/api/numara_kontrol", methods=["POST"])
+@@app.route("/api/numara_kontrol", methods=["POST"])
 def numara_kontrol():
     d = request.json
     benim_kadi = d.get("benim_kadi", "").strip().lower()
-    aranan_tel = tel_temizle(d.get("telefon", ""))
-    if len(aranan_tel) < 10:
-        return jsonify({"ok": False, "mesaj": "Lutfen gecerli bir 10 haneli telefon numarasi girin."})
+    aranan = d.get("telefon", "").strip().lower()
+    rakamlar = "".join(filter(str.isdigit, aranan))
+    son10 = rakamlar[-10:] if len(rakamlar) >= 10 else ""
     conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE telefon=%s", (aranan_tel,))
+    if son10:
+        c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE RIGHT(telefon, 10) = %s AND kullanici_adi != %s", (son10, benim_kadi))
+    else:
+        c.execute("SELECT kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE (kullanici_adi = %s OR LOWER(gorunen_ad) = %s) AND kullanici_adi != %s", (aranan, aranan, benim_kadi))
     hedef = c.fetchone()
     if not hedef:
         conn.close()
-        return jsonify({"ok": True, "kayitli": False})
+        return jsonify({"bulundu": False, "son10": son10})
     hedef_kadi, hedef_ad, hedef_unvan = hedef
-    sirali = sorted([benim_kadi, hedef_kadi])
-    oda_kodu = f"ozel_{sirali[0]}_{sirali[1]}"
-    oda_adi = f"💬 {hedef_ad}"
+    c.execute("DELETE FROM gizli_kisiler WHERE (sahip_kadi=%s AND gizlenen_kadi=%s) OR (sahip_kadi=%s AND gizlenen_kadi=%s)", (benim_kadi, hedef_kadi, hedef_kadi, benim_kadi))
+    oda_kodu = "ozel_" + "_".join(sorted([benim_kadi, hedef_kadi]))
+    oda_adi = f"{hedef_ad}" + (f" ({hedef_unvan})" if hedef_unvan else "")
     c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (%s, %s, 'ozel', '') ON CONFLICT (oda_kodu) DO NOTHING", (oda_kodu, oda_adi))
-    c.execute("DELETE FROM gizli_kisiler WHERE sahip_kadi=%s AND gizlenen_kadi=%s", (benim_kadi, hedef_kadi))
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "kayitli": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi, "kisi": {"kadi": hedef_kadi, "gorunen_ad": hedef_ad, "unvan": hedef_unvan or ""}})
+    return jsonify({"bulundu": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi})
 
 @app.route("/api/sifre_yenile", methods=["POST"])
 def sifre_yenile():
