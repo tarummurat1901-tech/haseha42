@@ -126,6 +126,7 @@
   <div id="modal-ayar" class="modal gizli">
   <div class="kart" style="width:100%; max-width:380px; max-height:90dvh; overflow-y:auto;">
     <h3 style="margin-top:0;">Profil & E-Posta Ayarlari</h3>
+    <button onclick="uygulamayiPaylas()" style="background:#00695c; margin-bottom:10px;">📲 Uygulamayi Arkadasina Gonder</button>
     <input type="text" id="p-ad" placeholder="Gorunen Isim">
     <input type="tel" id="p-tel" placeholder="Telefon Numaraniz (Orn: 05551234567)">
     <input type="text" id="p-unvan" placeholder="Unvan / Gorev (Istege bagli)">
@@ -695,6 +696,18 @@ async function smtpKaydet() {
   });
   const d = await res.json();
   alert(d.mesaj);
+}
+async function uygulamayiPaylas() {
+  const link = location.origin;
+  const mesaj = `HaSeHa Mesaj uygulamasini telefonuna kurmak icin su baglantiya tikla ve Chrome'da 'Uygulamayi yukle' secenegine bas:\n${link}`;
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: "HaSeHa Mesaj", text: mesaj, url: link });
+    } catch (e) {}
+  } else {
+    navigator.clipboard.writeText(mesaj);
+    alert("Uygulama kurulum baglantisi panoya kopyalandi!");
+  }
 }
 
 async function pushTestEt() {
