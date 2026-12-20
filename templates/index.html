@@ -376,6 +376,8 @@ async function anaEkraniAc(geriGeldi = false) {
   }
 }
 
+let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
+
 function sekmeSec(tur, geriGeldi = false) {
   if (tur === "kisiler" && !geriGeldi) history.pushState({sayfa: "kisiler"}, "");
   document.getElementById("tab-odalar").classList.toggle("aktif", tur === "odalar");
@@ -390,15 +392,89 @@ function sekmeSec(tur, geriGeldi = false) {
   } else {
     alan.innerHTML += `
       <div class="rehber-kutu">
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="kisi-ara" oninput="kisileriFiltrele(this.value)" placeholder="Kayitli kisi ara veya davet icin 05xx... yaz" style="margin:0;">
-          <button onclick="numaraSorgula(document.getElementById('kisi-ara').value)" style="width:auto; margin:0; padding:0 14px; background:#075e54;">Bul / Davet</button>
+        <input type="file" id="vcf-dosya" accept=".vcf,text/vcard,text/x-vcard" class="gizli" onchange="vcfRehberYukle(this)">
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button onclick="rehberAktarBaslat()" style="margin:0; background:#075e54; font-size:13px;">📲 Rehberden Kisi Ekle (.vcf / Rehber)</button>
         </div>
-        <div style="font-size:12px; color:#555; margin-top:6px;">Uygulamaya Kayitli Kisiler (${tumVeri.kisiler.length})</div>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="kisi-ara" oninput="kisileriFiltrele(this.value)" placeholder="Isim veya numara ara (05xx...)" style="margin:0;">
+          <button onclick="numaraSorgula(document.getElementById('kisi-ara').value)" style="width:auto; margin:0; padding:0 14px; background:#128c7e;">Bul / Davet</button>
+        </div>
+        <div style="font-size:11px; color:#555; margin-top:6px;">* Telefon Rehberi > Ayarlar > Disa Aktar (.vcf) dosyasini secerek tum rehberinizi aktarabilirsiniz.</div>
       </div>
       <div id="kayitli-kisi-listesi"></div>`;
     kisileriFiltrele("");
   }
+}
+
+async function rehberAktarBaslat() {
+  if ("contacts" in navigator && "ContactsManager" in window) {
+    try {
+      const secilenler = await navigator.contacts.select(["name", "tel"], { multiple: true });
+      if (secilenler && secilenler.length > 0) {
+        const hamListe = [];
+        secilenler.forEach(k => {
+          const ad = (k.name && k.name[0]) || "Isimsiz Kisi";
+          (k.tel || []).forEach(t => hamListe.push({ ad: ad, tel: t }));
+        });
+        await rehberListesiniIsle(hamListe);
+        return;
+      }
+    } catch (e) {}
+  }
+  document.getElementById("vcf-dosya").click();
+}
+
+async function vcfRehberYukle(inp) {
+  const dosya = inp.files[0];
+  if (!dosya) return;
+  const metin = await dosya.text();
+  const kartlar = metin.split(/BEGIN:VCARD/i);
+  const hamListe = [];
+  kartlar.forEach(kart => {
+    const adMatch = kart.match(/^FN[^:]*:(.*)$/im);
+    const ad = adMatch ? adMatch[1].trim() : "Rehber Kisisi";
+    const telMatches = kart.match(/^TEL[^:]*:(.*)$/gim) || [];
+    telMatches.forEach(satir => {
+      const tel = satir.split(":").slice(1).join(":").trim();
+      if (tel) hamListe.push({ ad: ad, tel: tel });
+    });
+  });
+  inp.value = "";
+  if (hamListe.length === 0) return alert("Secilen dosyada gecerli telefon numarasi bulunamadi.");
+  await rehberListesiniIsle(hamListe);
+}
+
+async function rehberListesiniIsle(hamListe) {
+  const temizMap = new Map();
+  hamListe.forEach(item => {
+    const rakam = (item.tel || "").replace(/\D/g, "");
+    const son10 = rakam.length >= 10 ? rakam.slice(-10) : "";
+    if (son10 && !temizMap.has(son10)) {
+      temizMap.set(son10, { ad: item.ad, telefon: son10 });
+    }
+  });
+  const tekilListe = Array.from(temizMap.values());
+  const res = await fetch("/api/rehber_eslestir", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ benim_kadi: aktifKul.kadi, numaralar: tekilListe.map(x => x.telefon) })
+  });
+  const d = await res.json();
+  const eslesenMap = new Map((d.eslesenler || []).map(e => [e.telefon, e]));
+  rehberKisileri = tekilListe.map(k => {
+    const kayitli = eslesenMap.get(k.telefon);
+    return {
+      rehber_ad: k.ad,
+      telefon: k.telefon,
+      kullaniyor: Boolean(kayitli),
+      kadi: kayitli ? kayitli.kadi : "",
+      gorunen_ad: kayitli ? kayitli.gorunen_ad : k.ad,
+      unvan: kayitli ? kayitli.unvan : ""
+    };
+  });
+  localStorage.setItem("kayitli_rehber", JSON.stringify(rehberKisileri));
+  alert(`${rehberKisileri.length} kisi tarandi: ${rehberKisileri.filter(x => x.kullaniyor).length} kisi uygulamayi kullaniyor.`);
+  kisileriFiltrele("");
 }
 
 function kisileriFiltrele(aranan) {
@@ -407,26 +483,69 @@ function kisileriFiltrele(aranan) {
   const q = (aranan || "").toLowerCase().trim();
   listeKutu.innerHTML = "";
 
-  const filtrelenmis = tumVeri.kisiler.filter(k =>
+  const birlesikMap = new Map();
+  tumVeri.kisiler.forEach(k => {
+    const tel = (k.telefon || "").slice(-10);
+    birlesikMap.set(tel || k.kadi, {
+      kullaniyor: true,
+      kadi: k.kadi,
+      gorunen_ad: k.gorunen_ad,
+      unvan: k.unvan || "",
+      telefon: tel
+    });
+  });
+  rehberKisileri.forEach(r => {
+    if (!birlesikMap.has(r.telefon)) {
+      birlesikMap.set(r.telefon, {
+        kullaniyor: r.kullaniyor,
+        kadi: r.kadi,
+        gorunen_ad: r.rehber_ad,
+        unvan: r.unvan || "",
+        telefon: r.telefon
+      });
+    }
+  });
+
+  const tumListe = Array.from(birlesikMap.values()).filter(k =>
     (k.gorunen_ad && k.gorunen_ad.toLowerCase().includes(q)) ||
     (k.unvan && k.unvan.toLowerCase().includes(q)) ||
     (k.telefon && k.telefon.includes(q))
   );
 
-  if (filtrelenmis.length === 0) {
-    listeKutu.innerHTML = `<div style="padding:16px; color:#777; text-align:center;">Kayitli kisi bulunamadi. Numara yazip <b>Bul / Davet</b> butonuna basabilirsiniz.</div>`;
+  const kullananlar = tumListe.filter(x => x.kullaniyor);
+  const kullanmayanlar = tumListe.filter(x => !x.kullaniyor);
+
+  if (tumListe.length === 0) {
+    listeKutu.innerHTML = `<div style="padding:16px; color:#777; text-align:center;">Kisi bulunamadi. Yukaridan rehberinizi ekleyebilir veya numara yazip <b>Bul / Davet</b> butonuna basabilirsiniz.</div>`;
     return;
   }
 
-  filtrelenmis.forEach(k => {
-    const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
-    const unv = k.unvan ? ` - ${k.unvan}` : "";
-    listeKutu.innerHTML += `
-      <div class="oge">
-        <span style="flex:1;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
-        <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
-      </div>`;
-  });
+  if (kullananlar.length > 0) {
+    listeKutu.innerHTML += `<div style="padding:8px 14px; background:#e8f5e9; color:#1b5e20; font-size:12px; font-weight:bold;">✅ HaSeHa Mesaj Kullananlar (${kullananlar.length})</div>`;
+    kullananlar.forEach(k => {
+      const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
+      const unv = k.unvan ? ` - ${k.unvan}` : "";
+      listeKutu.innerHTML += `
+        <div class="oge">
+          <span style="flex:1;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
+          <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
+        </div>`;
+    });
+  }
+
+  if (kullanmayanlar.length > 0) {
+    listeKutu.innerHTML += `<div style="padding:8px 14px; background:#fff8e1; color:#e65100; font-size:12px; font-weight:bold;">📩 Henuz Kullanmayanlar - Davet Et (${kullanmayanlar.length})</div>`;
+    kullanmayanlar.forEach(k => {
+      listeKutu.innerHTML += `
+        <div class="oge">
+          <div style="flex:1;">
+            <div style="font-weight:500;">${k.gorunen_ad}</div>
+            <div style="font-size:12px; color:#777;">0${k.telefon}</div>
+          </div>
+          <button onclick="smsDavetGonder('${k.telefon}')" style="width:auto; background:#075e54; padding:6px 12px; margin:0; font-size:12px;">💬 SMS Davet</button>
+        </div>`;
+    });
+  }
 }
 
 async function ozelSohbetTemizle(kod, ad) {
