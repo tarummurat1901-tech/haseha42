@@ -174,7 +174,13 @@ function bildirimSesiCal() {
   } catch (e) {}
 }
 
-function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "") {
+const gosterilenBildirimIdleri = new Set();
+
+function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "", mesajId = null) {
+  if (mesajId !== null && mesajId !== undefined) {
+    if (gosterilenBildirimIdleri.has(Number(mesajId))) return;
+    gosterilenBildirimIdleri.add(Number(mesajId));
+  }
   bildirimSesiCal();
   if ("Notification" in window && Notification.permission === "granted" && "serviceWorker" in navigator) {
     navigator.serviceWorker.ready.then((reg) => {
@@ -182,6 +188,8 @@ function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "") {
         body: metin || "Yeni bir dosya veya konum gonderildi.",
         icon: "/static/ikon.png",
         badge: "/static/ikon.png",
+        tag: mesajId ? `msg-${mesajId}` : undefined,
+        renotify: false,
         data: { oda_kodu: odaKodu, oda_adi: odaAdi }
       });
     });
@@ -210,7 +218,8 @@ function wsBaglan() {
       return;
     }
     if (aktifKul && m.kadi !== aktifKul.kadi) {
-     telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket);
+          sonBilinenMesajId = Math.max(sonBilinenMesajId, Number(m.id || 0));
+      telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket, m.id);
     }
 if (m.oda_kodu === aktifOda) mesajCiz(m);
   };
@@ -732,7 +741,7 @@ async function pushTestEt() {
   alert(d.mesaj);
 }
 
- let sonBilinenMesajId = 0;
+ let sonBilinenMesajId = null;
 
 document.addEventListener("visibilitychange", async () => {
   if (document.visibilityState === "visible") {
@@ -753,11 +762,17 @@ setInterval(async () => {
     wsBaglan();
   }
   try {
+    if (sonBilinenMesajId === null) {
+      const initRes = await fetch(`/api/yeni_mesaj_kontrol?kadi=${encodeURIComponent(aktifKul.kadi)}&son_id=0`);
+      const tumu = await initRes.json();
+      sonBilinenMesajId = tumu.length > 0 ? Math.max(...tumu.map(x => Number(x.id))) : 0;
+      return;
+    }
     const res = await fetch(`/api/yeni_mesaj_kontrol?kadi=${encodeURIComponent(aktifKul.kadi)}&son_id=${sonBilinenMesajId}`);
     const yeniler = await res.json();
     yeniler.forEach((m) => {
-      sonBilinenMesajId = Math.max(sonBilinenMesajId, m.id);
-      telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket);
+      sonBilinenMesajId = Math.max(sonBilinenMesajId, Number(m.id));
+      telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket, m.id);
     });
     if (aktifOda) {
       const mRes = await fetch(`/api/mesajlar/${aktifOda}`);
