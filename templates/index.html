@@ -369,22 +369,43 @@ function sekmeSec(tur, geriGeldi = false) {
   } else {
     alan.innerHTML += `
       <div class="rehber-kutu">
-        <button onclick="rehberdenSec()" style="margin-top:0; background:#075e54;">📱 Telefon Rehberinden Kisi Sec</button>
-        <div style="display:flex; gap:6px; margin-top:8px;">
-          <input type="tel" id="manuel-tel" placeholder="Veya numara yazin (05xx...)" style="margin:0;">
-          <button onclick="numaraSorgula(document.getElementById('manuel-tel').value)" style="width:auto; margin:0; padding:0 16px;">Bul / Davet</button>
+        <div style="display:flex; gap:6px;">
+          <input type="text" id="kisi-ara" oninput="kisileriFiltrele(this.value)" placeholder="Kayitli kisi ara veya davet icin 05xx... yaz" style="margin:0;">
+          <button onclick="numaraSorgula(document.getElementById('kisi-ara').value)" style="width:auto; margin:0; padding:0 14px; background:#075e54;">Bul / Davet</button>
         </div>
-      </div>`;
-    tumVeri.kisiler.forEach(k => {
-      const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
-      const unv = k.unvan ? ` - ${k.unvan}` : "";
-      alan.innerHTML += `
-        <div class="oge">
-          <span style="flex:1;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
-          <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
-        </div>`;
-    });
+        <div style="font-size:12px; color:#555; margin-top:6px;">Uygulamaya Kayitli Kisiler (${tumVeri.kisiler.length})</div>
+      </div>
+      <div id="kayitli-kisi-listesi"></div>`;
+    kisileriFiltrele("");
   }
+}
+
+function kisileriFiltrele(aranan) {
+  const listeKutu = document.getElementById("kayitli-kisi-listesi");
+  if (!listeKutu) return;
+  const q = (aranan || "").toLowerCase().trim();
+  listeKutu.innerHTML = "";
+
+  const filtrelenmis = tumVeri.kisiler.filter(k =>
+    (k.gorunen_ad && k.gorunen_ad.toLowerCase().includes(q)) ||
+    (k.unvan && k.unvan.toLowerCase().includes(q)) ||
+    (k.telefon && k.telefon.includes(q))
+  );
+
+  if (filtrelenmis.length === 0) {
+    listeKutu.innerHTML = `<div style="padding:16px; color:#777; text-align:center;">Kayitli kisi bulunamadi. Numara yazip <b>Bul / Davet</b> butonuna basabilirsiniz.</div>`;
+    return;
+  }
+
+  filtrelenmis.forEach(k => {
+    const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
+    const unv = k.unvan ? ` - ${k.unvan}` : "";
+    listeKutu.innerHTML += `
+      <div class="oge">
+        <span style="flex:1;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
+        <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
+      </div>`;
+  });
 }
 
 async function ozelSohbetTemizle(kod, ad) {
@@ -396,24 +417,6 @@ async function ozelSohbetTemizle(kod, ad) {
   const d = await res.json();
   alert(d.mesaj);
   anaEkraniAc();
-}
-
-async function rehberdenSec() {
-  if ("contacts" in navigator && "ContactsManager" in window) {
-    try {
-      const kisiler = await navigator.contacts.select(["name", "tel"], {multiple: false});
-      if (kisiler && kisiler.length > 0 && kisiler[0].tel && kisiler[0].tel.length > 0) {
-        const secilenTel = kisiler[0].tel[0];
-        document.getElementById("manuel-tel").value = secilenTel;
-        await numaraSorgula(secilenTel);
-        return;
-      }
-    } catch (e) {
-      alert("Rehber secimi iptal edildi.");
-      return;
-    }
-  }
-  alert("Bu cihaz rehber secimini desteklemiyor; numarayi alttaki kutuya yazip 'Bul / Davet' butonuna basin.");
 }
 
 async function numaraSorgula(hamTel) {
@@ -516,7 +519,7 @@ function seciliMesajEposta() {
   document.getElementById("modal-mesaj-secenek").classList.add("gizli");
   if (seciliMesajObj) {
     const mailVeri = encodeURIComponent(JSON.stringify({icerik: seciliMesajObj.icerik, dosya_yolu: seciliMesajObj.dosya_yolu, etiket: seciliMesajObj.etiket}));
-    epostaAc(mailVeri);
+        epostaAt(mailVeri);
   }
 }
 
