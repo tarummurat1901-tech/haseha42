@@ -103,7 +103,7 @@ def giris():
         return jsonify({"ok": True, "kullanici": {"kadi": kul[0], "gorunen_ad": kul[1], "unvan": kul[2] or "", "telefon": kul[3] or ""}})
     return jsonify({"ok": False, "mesaj": "Kullanici adi veya sifre hatali!"})
 
-@@app.route("/api/numara_kontrol", methods=["POST"])
+@app.route("/api/numara_kontrol", methods=["POST"])
 def numara_kontrol():
     d = request.json
     benim_kadi = d.get("benim_kadi", "").strip().lower()
@@ -119,7 +119,7 @@ def numara_kontrol():
     hedef = c.fetchone()
     if not hedef:
         conn.close()
-        return jsonify({"bulundu": False, "son10": son10})
+        return jsonify({"ok": True, "kayitli": False, "bulundu": False, "son10": son10})
     hedef_kadi, hedef_ad, hedef_unvan = hedef
     c.execute("DELETE FROM gizli_kisiler WHERE (sahip_kadi=%s AND gizlenen_kadi=%s) OR (sahip_kadi=%s AND gizlenen_kadi=%s)", (benim_kadi, hedef_kadi, hedef_kadi, benim_kadi))
     oda_kodu = "ozel_" + "_".join(sorted([benim_kadi, hedef_kadi]))
@@ -127,7 +127,7 @@ def numara_kontrol():
     c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (%s, %s, 'ozel', '') ON CONFLICT (oda_kodu) DO NOTHING", (oda_kodu, oda_adi))
     conn.commit()
     conn.close()
-    return jsonify({"bulundu": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi})
+    return jsonify({"ok": True, "kayitli": True, "bulundu": True, "oda_kodu": oda_kodu, "oda_adi": oda_adi})
 
 @app.route("/api/sifre_yenile", methods=["POST"])
 def sifre_yenile():
@@ -165,12 +165,12 @@ def profil_guncelle():
 
 @app.route("/api/veriler", methods=["GET"])
 def veriler():
-    kadi = request.args.get("kadi", "")
+    kadi = request.args.get("kadi", "").strip().lower()
     conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s AND kullanici_adi NOT IN (SELECT gizlenen_kadi FROM gizli_kisiler WHERE sahip_kadi=%s) ORDER BY gorunen_ad ASC", (kadi, kadi))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
     kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in c.fetchall()]
-    c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar ORDER BY id ASC")
+    c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar WHERE tur != 'ozel' ORDER BY id ASC")
     odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
     conn.close()
     return jsonify({"kisiler": kisiler, "odalar": odalar})
@@ -195,22 +195,16 @@ def oda_olustur():
 def oda_sil():
     d = request.json
     kod = d.get("oda_kodu", "")
-    benim_kadi = d.get("benim_kadi", "").strip().lower()
     if not kod or kod == "genel":
         return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari basili tutarak silebilirsiniz."})
     conn = db_baglan()
     c = conn.cursor()
     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
-    if kod.startswith("ozel_") and benim_kadi:
-        parcalar = kod.replace("ozel_", "", 1).split("_")
-        for p in parcalar:
-            if p != benim_kadi:
-                c.execute("INSERT INTO gizli_kisiler (sahip_kadi, gizlenen_kadi) VALUES (%s, %s) ON CONFLICT DO NOTHING", (benim_kadi, p))
-    else:
+    if not kod.startswith("ozel_"):
         c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "mesaj": "Sohbet ve kisi listeden kaldirildi."})
+    return jsonify({"ok": True, "mesaj": "Sohbet gecmisi temizlendi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
 def oda_dogrula():
@@ -375,6 +369,7 @@ def assetlinks():
         status=200,
         mimetype='application/json'
     )
+
 @app.route("/api/vapid_public")
 def vapid_public():
     conn = db_baglan()
@@ -415,6 +410,7 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
+
 @app.route("/api/push_test", methods=["POST"])
 def push_test():
     kadi = request.json.get("kadi", "").strip().lower()
@@ -430,7 +426,7 @@ def push_test():
         return jsonify({"mesaj": "BASARILI: Google Push sunucusuna bildirim iletildi!"})
     except Exception as e:
         return jsonify({"mesaj": f"SUNUCU HATASI: {e}"})
-    
+
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
