@@ -497,8 +497,14 @@ def websocket_baglanti(ws):
                     if istemci != ws:
                         try:
                             istemci.send(paket)
-                        except Exception:
+                            except Exception:
                             pass
+                if veri.get("tip") == "arama_istegi":
+                    arayan_kadi = veri.get("arayan_kadi", "")
+                    arayan_etiket = veri.get("arayan_etiket", arayan_kadi)
+                    tur = veri.get("tur", "goruntulu")
+                    cagri_id = veri.get("cagri_id", "")
+                    push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
 
     finally:
@@ -552,6 +558,39 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
+
+def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi=""):
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT anahtar, deger FROM ayarlar WHERE anahtar IN ('vapid_private', 'vapid_public')")
+    anahtarlar = dict(c.fetchall())
+    if hedef_kadi:
+        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = %s", (hedef_kadi,))
+    elif oda.startswith("ozel_"):
+        parcalar = [p for p in oda.replace("ozel_", "", 1).split("_") if p != arayan_kadi]
+        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = ANY(%s)", (parcalar,))
+    else:
+        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (arayan_kadi,))
+    aboneler = c.fetchall()
+    conn.close()
+    baslik = f"📹 {arayan_etiket} Goruntulu Ariyor..." if tur == "goruntulu" else f"📞 {arayan_etiket} Ariyor..."
+    for kadi_alici, ab_json in aboneler:
+        try:
+            veri = json.dumps({
+                "tip": "gelen_arama",
+                "baslik": baslik,
+                "metin": "Cevaplamak icin dokunun",
+                "oda_kodu": oda,
+                "oda_adi": arayan_etiket,
+                "alici_kadi": kadi_alici,
+                "arayan_kadi": arayan_kadi,
+                "arayan_etiket": arayan_etiket,
+                "tur": tur,
+                "cagri_id": cagri_id
+            })
+            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
+        except Exception as e:
+            print("ARAMA PUSH HATASI:", kadi_alici, e)
 
 @app.route("/api/push_test", methods=["POST"])
 def push_test():
