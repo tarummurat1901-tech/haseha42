@@ -101,7 +101,12 @@
       </button>
       <span id="sohbet-baslik">Oda</span>
     </div>
-    <button id="btn-oda-sil" onclick="sohbetiSil()" style="background:#c62828;" title="Sohbeti Sil">🗑️</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+      <button onclick="aramaBaslat('sesli')" style="background:#00897b; padding:7px 10px; margin:0;" title="Sesli Arama">📞</button>
+      <button onclick="aramaBaslat('goruntulu')" style="background:#1565c0; padding:7px 10px; margin:0;" title="Goruntulu Arama">📹</button>
+      <button id="btn-oda-sil" onclick="sohbetiSil()" style="background:#c62828; padding:7px 10px; margin:0;" title="Sohbeti Sil">🗑️</button>
+    </div>
+
   </div>
   <div id="mesajlar"></div>
   <div class="alt-yaz">
@@ -173,6 +178,48 @@
     <div id="izleme-haritasi" style="width:100%; height:280px; border-radius:10px; border:1px solid #ccc;"></div>
     <div id="canli-izle-durum" style="font-size:12px; color:#444; margin:6px 0; text-align:center;">Konum guncellemeleri bekleniyor...</div>
     <button class="ikincil" onclick="canliIzlemeKapat()">Kapat</button>
+  </div>
+</div>
+<div id="modal-gelen-arama" class="modal gizli" style="z-index:200;">
+  <div class="kart" style="width:100%; max-width:360px; text-align:center; background:#075e54; color:#fff;">
+    <div id="gelen-arama-tur" style="font-size:13px; color:#b2dfdb; margin-bottom:6px;">📞 Gelen Arama</div>
+    <h2 id="gelen-arama-kim" style="margin:6px 0 18px 0;">Arayan Kisi</h2>
+    <div style="display:flex; gap:12px;">
+      <button onclick="aramayiCevapla()" style="background:#25d366; color:#fff; font-size:16px;">✅ Cevapla</button>
+      <button onclick="aramayiReddet()" style="background:#d32f2f; color:#fff; font-size:16px;">❌ Reddet</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-aktif-gorusme" class="modal gizli" style="z-index:190; padding:8px; background:#111;">
+  <div style="width:100%; height:100%; display:flex; flex-direction:column; justify-content:space-between; color:#fff;">
+    <div style="display:flex; justify-content:space-between; align-items:center; padding:8px 10px; background:rgba(255,255,255,0.1); border-radius:10px;">
+      <span id="gorusme-baslik" style="font-weight:bold; font-size:14px;">Gorusme Baglaniyor...</span>
+      <button onclick="gorusmeyeKisiEkleAc()" style="width:auto; margin:0; padding:6px 12px; background:#00897b; font-size:13px;">➕ Kisi Ekle</button>
+    </div>
+
+    <div id="video-izgara" style="flex:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; padding:10px 0; overflow-y:auto; align-items:center;">
+      <div style="position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;">
+        <video id="yerel-video" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; transform:scaleX(-1);"></video>
+        <div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">Siz</div>
+      </div>
+    </div>
+
+    <div id="uzak-sesler" class="gizli"></div>
+
+    <div style="display:flex; justify-content:center; gap:14px; padding:12px; background:rgba(255,255,255,0.1); border-radius:14px;">
+      <button id="btn-mikrofon" onclick="mikrofonAcKapat()" style="width:52px; height:52px; border-radius:50%; margin:0; padding:0; background:#37474f; font-size:20px;" title="Mikrofon">🎤</button>
+      <button id="btn-kamera" onclick="kameraAcKapat()" style="width:52px; height:52px; border-radius:50%; margin:0; padding:0; background:#37474f; font-size:20px;" title="Kamera">📷</button>
+      <button onclick="gorusmeyiBitir(true)" style="width:62px; height:52px; border-radius:26px; margin:0; padding:0; background:#d32f2f; font-size:20px;" title="Kapat">📵</button>
+    </div>
+  </div>
+</div>
+
+<div id="modal-gorusme-davet" class="modal gizli" style="z-index:210;">
+  <div class="kart" style="width:100%; max-width:360px; max-height:80dvh; overflow-y:auto;">
+    <h3 style="margin-top:0; color:#075e54;">➕ Gorusmeye Kisi Ekle</h3>
+    <div id="davet-kisi-listesi"></div>
+    <button class="ikincil" onclick="document.getElementById('modal-gorusme-davet').classList.add('gizli')">Kapat</button>
   </div>
 </div>
 
@@ -248,8 +295,8 @@ function wsBaglan() {
   };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-       if (m.tip === "canli_konum") {
-      canliKonumGuncellemesiGeldi(m);
+          if (["arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"].includes(m.tip)) {
+      webrtcSinyalGeldi(m);
       return;
     }
 
@@ -1174,6 +1221,264 @@ setInterval(async () => {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js');
 }
+  let yerelAkis = null;
+let aktifAramaTur = "goruntulu";
+let aktifAramaId = null;
+let bekleyenArama = null;
+let zilZamanlayici = null;
+const peerMap = {};
+const rtcAyar = { iceServers: [{ urls: "stun:" + "stun.l.google." + "com:19302" }] };
+
+function zilSesiBaslat() {
+  zilSesiDurdur();
+  bildirimSesiCal();
+  zilZamanlayici = setInterval(bildirimSesiCal, 2200);
+}
+
+function zilSesiDurdur() {
+  if (zilZamanlayici) {
+    clearInterval(zilZamanlayici);
+    zilZamanlayici = null;
+  }
+}
+
+async function medyaHazirla(tur) {
+  if (yerelAkis) return yerelAkis;
+  yerelAkis = await navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: tur === "goruntulu" ? { facingMode: "user" } : false
+  });
+  const yerelVid = document.getElementById("yerel-video");
+  if (yerelVid) {
+    yerelVid.srcObject = yerelAkis;
+    yerelVid.parentElement.style.display = tur === "goruntulu" ? "block" : "none";
+  }
+  document.getElementById("btn-kamera").style.display = tur === "goruntulu" ? "inline-block" : "none";
+  return yerelAkis;
+}
+
+async function aramaBaslat(tur) {
+  if (!aktifOda) return;
+  try {
+    aktifAramaTur = tur;
+    aktifAramaId = "cagri_" + Date.now();
+    await medyaHazirla(tur);
+    document.getElementById("gorusme-baslik").innerText = (tur === "goruntulu" ? "📹 Goruntulu Arama" : "📞 Sesli Arama") + " - Araniyor...";
+    document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
+    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    ws.send(JSON.stringify({
+      tip: "arama_istegi", cagri_id: aktifAramaId, oda_kodu: aktifOda, tur: tur,
+      arayan_kadi: aktifKul.kadi, arayan_etiket: etiket, hedef_kadi: ""
+    }));
+  } catch (e) {
+    alert("Mikrofon veya kamera izni verilmedi: " + e.message);
+  }
+}
+
+async function aramayiCevapla() {
+  zilSesiDurdur();
+  document.getElementById("modal-gelen-arama").classList.add("gizli");
+  if (!bekleyenArama) return;
+  const veri = bekleyenArama;
+  bekleyenArama = null;
+  try {
+    aktifAramaTur = veri.tur || "goruntulu";
+    aktifAramaId = veri.cagri_id;
+    await medyaHazirla(aktifAramaTur);
+    document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
+    document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
+    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    ws.send(JSON.stringify({
+      tip: "arama_kabul", cagri_id: aktifAramaId, oda_kodu: veri.oda_kodu, tur: aktifAramaTur,
+      kabul_eden_kadi: aktifKul.kadi, kabul_eden_etiket: etiket, hedef_kadi: veri.arayan_kadi
+    }));
+  } catch (e) {
+    alert("Kamera/Mikrofon acilamadi: " + e.message);
+  }
+}
+
+function aramayiReddet() {
+  zilSesiDurdur();
+  document.getElementById("modal-gelen-arama").classList.add("gizli");
+  if (!bekleyenArama) return;
+  ws.send(JSON.stringify({
+    tip: "arama_red", cagri_id: bekleyenArama.cagri_id, oda_kodu: bekleyenArama.oda_kodu,
+    reddeden_etiket: aktifKul.gorunen_ad, hedef_kadi: bekleyenArama.arayan_kadi
+  }));
+  bekleyenArama = null;
+}
+function peerOlustur(karsiKadi, karsiEtiket) {
+  if (peerMap[karsiKadi]) return peerMap[karsiKadi];
+  const pc = new RTCPeerConnection(rtcAyar);
+  peerMap[karsiKadi] = pc;
+  if (yerelAkis) yerelAkis.getTracks().forEach(track => pc.addTrack(track, yerelAkis));
+
+  pc.onicecandidate = (e) => {
+    if (e.candidate && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        tip: "webrtc_ice", cagri_id: aktifAramaId,
+        gonderen_kadi: aktifKul.kadi, hedef_kadi: karsiKadi, aday: e.candidate
+      }));
+    }
+  };
+
+  pc.ontrack = (e) => {
+    const uzakAkis = e.streams[0];
+    if (aktifAramaTur === "goruntulu") {
+      let kutu = document.getElementById(`vid-kutu-${karsiKadi}`);
+      if (!kutu) {
+        kutu = document.createElement("div");
+        kutu.id = `vid-kutu-${karsiKadi}`;
+        kutu.style.cssText = "position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;";
+        kutu.innerHTML = `<video id="vid-${karsiKadi}" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video><div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">${karsiEtiket || karsiKadi}</div>`;
+        document.getElementById("video-izgara").appendChild(kutu);
+      }
+      const v = document.getElementById(`vid-${karsiKadi}`);
+      if (v) v.srcObject = uzakAkis;
+    } else {
+      let kutu = document.getElementById(`ses-kutu-${karsiKadi}`);
+      if (!kutu) {
+        kutu = document.createElement("div");
+        kutu.id = `ses-kutu-${karsiKadi}`;
+        kutu.style.cssText = "background:#1e272e; border:1px solid #00897b; border-radius:14px; padding:24px; text-align:center; margin:auto; width:90%;";
+        kutu.innerHTML = `<div style="font-size:38px; margin-bottom:8px;">🗣️</div><div style="font-weight:bold; font-size:16px;">${karsiEtiket || karsiKadi}</div><div style="font-size:12px; color:#80cbc4; margin-top:4px;">Sesli Gorusme Aktif</div><audio id="aud-${karsiKadi}" autoplay></audio>`;
+        document.getElementById("video-izgara").appendChild(kutu);
+      }
+      const a = document.getElementById(`aud-${karsiKadi}`);
+      if (a) a.srcObject = uzakAkis;
+    }
+  };
+  return pc;
+}
+
+async function webrtcSinyalGeldi(m) {
+  if (!aktifKul) return;
+  if (m.hedef_kadi && m.hedef_kadi !== aktifKul.kadi) return;
+
+  if (m.tip === "arama_istegi") {
+    if (m.arayan_kadi === aktifKul.kadi) return;
+    if (m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.includes(aktifKul.kadi)) return;
+    if (aktifAramaId) return;
+    bekleyenArama = m;
+    document.getElementById("gelen-arama-tur").innerText = m.tur === "goruntulu" ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Aramasi";
+    document.getElementById("gelen-arama-kim").innerText = m.arayan_etiket || m.arayan_kadi;
+    document.getElementById("modal-gelen-arama").classList.remove("gizli");
+    zilSesiBaslat();
+  } else if (m.tip === "arama_kabul") {
+    document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
+    const pc = peerOlustur(m.kabul_eden_kadi, m.kabul_eden_etiket);
+    const teklif = await pc.createOffer();
+    await pc.setLocalDescription(teklif);
+    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    ws.send(JSON.stringify({
+      tip: "webrtc_teklif", cagri_id: aktifAramaId, tur: aktifAramaTur,
+      gonderen_kadi: aktifKul.kadi, gonderen_etiket: etiket,
+      hedef_kadi: m.kabul_eden_kadi, sdp: teklif
+    }));
+  } else if (m.tip === "arama_red") {
+    alert((m.reddeden_etiket || "Karsi taraf") + " aramayi reddetti.");
+    if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
+  } else if (m.tip === "webrtc_teklif") {
+    aktifAramaTur = m.tur || aktifAramaTur;
+    await medyaHazirla(aktifAramaTur);
+    const pc = peerOlustur(m.gonderen_kadi, m.gonderen_etiket);
+    await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
+    const cevap = await pc.createAnswer();
+    await pc.setLocalDescription(cevap);
+    ws.send(JSON.stringify({
+      tip: "webrtc_cevap", cagri_id: aktifAramaId,
+      gonderen_kadi: aktifKul.kadi, hedef_kadi: m.gonderen_kadi, sdp: cevap
+    }));
+  } else if (m.tip === "webrtc_cevap") {
+    const pc = peerMap[m.gonderen_kadi];
+    if (pc) await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
+  } else if (m.tip === "webrtc_ice") {
+    const pc = peerMap[m.gonderen_kadi];
+    if (pc && m.aday) {
+      try { await pc.addIceCandidate(new RTCIceCandidate(m.aday)); } catch (e) {}
+    }
+  } else if (m.tip === "arama_bitti") {
+    if (m.gonderen_kadi && peerMap[m.gonderen_kadi]) {
+      peerMap[m.gonderen_kadi].close();
+      delete peerMap[m.gonderen_kadi];
+      const vk = document.getElementById(`vid-kutu-${m.gonderen_kadi}`);
+      if (vk) vk.remove();
+      const sk = document.getElementById(`ses-kutu-${m.gonderen_kadi}`);
+      if (sk) sk.remove();
+    }
+    if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
+  }
+}
+
+function mikrofonAcKapat() {
+  if (!yerelAkis) return;
+  const track = yerelAkis.getAudioTracks()[0];
+  if (track) {
+    track.enabled = !track.enabled;
+    const btn = document.getElementById("btn-mikrofon");
+    btn.style.background = track.enabled ? "#37474f" : "#c62828";
+    btn.innerText = track.enabled ? "🎤" : "🔇";
+  }
+}
+
+function kameraAcKapat() {
+  if (!yerelAkis) return;
+  const track = yerelAkis.getVideoTracks()[0];
+  if (track) {
+    track.enabled = !track.enabled;
+    const btn = document.getElementById("btn-kamera");
+    btn.style.background = track.enabled ? "#37474f" : "#c62828";
+    btn.innerText = track.enabled ? "📷" : "🚫";
+  }
+}
+
+function gorusmeyeKisiEkleAc() {
+  const liste = document.getElementById("davet-kisi-listesi");
+  liste.innerHTML = "";
+  (tumVeri.kisiler || []).forEach(k => {
+    if (k.kadi === aktifKul.kadi || peerMap[k.kadi]) return;
+    liste.innerHTML += `<div class="oge"><span>👤 ${k.gorunen_ad}</span><button onclick="gorusmeyeKisiDavetEt('${k.kadi}')" style="width:auto; margin:0; padding:6px 12px; background:#128c7e; font-size:13px;">Ekle</button></div>`;
+  });
+  if (!liste.innerHTML) liste.innerHTML = `<div style="padding:12px; color:#666; font-size:13px;">Eklenecek baska kisi bulunamadi.</div>`;
+  document.getElementById("modal-gorusme-davet").classList.remove("gizli");
+}
+
+function gorusmeyeKisiDavetEt(hedefKadi) {
+  document.getElementById("modal-gorusme-davet").classList.add("gizli");
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  ws.send(JSON.stringify({
+    tip: "arama_istegi", cagri_id: aktifAramaId, oda_kodu: "",
+    tur: aktifAramaTur, arayan_kadi: aktifKul.kadi,
+    arayan_etiket: etiket, hedef_kadi: hedefKadi
+  }));
+  alert("Davet gonderildi, kisi cevapladiginda gorusmeye eklenecek.");
+}
+
+function gorusmeyiBitir(bildir = true) {
+  zilSesiDurdur();
+  if (bildir && ws && ws.readyState === WebSocket.OPEN) {
+    Object.keys(peerMap).forEach(karsiKadi => {
+      ws.send(JSON.stringify({
+        tip: "arama_bitti", cagri_id: aktifAramaId,
+        gonderen_kadi: aktifKul.kadi, hedef_kadi: karsiKadi
+      }));
+    });
+  }
+  Object.keys(peerMap).forEach(k => {
+    try { peerMap[k].close(); } catch (e) {}
+    delete peerMap[k];
+  });
+  if (yerelAkis) {
+    yerelAkis.getTracks().forEach(t => t.stop());
+    yerelAkis = null;
+  }
+  aktifAramaId = null;
+  bekleyenArama = null;
+  document.getElementById("modal-gelen-arama").classList.add("gizli");
+  document.getElementById("modal-aktif-gorusme").classList.add("gizli");
+  document.querySelectorAll("[id^='vid-kutu-'], [id^='ses-kutu-']").forEach(el => el.remove());
+}
+
 </script>
 </body>
 </html>
