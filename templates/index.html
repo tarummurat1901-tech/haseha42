@@ -391,6 +391,7 @@ async function anaEkraniAc(geriGeldi = false) {
         navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 5000 });
       }
     }).catch(() => {});
+  }
   
    pushAboneligiBaslat();
   if (ws && ws.readyState === WebSocket.OPEN && aktifKul) ws.send(JSON.stringify({tip: "kimlik", kadi: aktifKul.kadi}));
