@@ -42,6 +42,8 @@ def db_baslat():
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (sahip_kadi TEXT, gizlenen_kadi TEXT, PRIMARY KEY (sahip_kadi, gizlenen_kadi))")
     c.execute("CREATE TABLE IF NOT EXISTS push_abonelikler (kadi TEXT PRIMARY KEY, abonelik_json TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS gizli_mesajlar (kadi TEXT, mesaj_id INTEGER, PRIMARY KEY (kadi, mesaj_id))")
+    c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS olusturma_ts BIGINT DEFAULT 0")
     c.execute("SELECT deger FROM ayarlar WHERE anahtar='vapid_private'")
     if not c.fetchone():
         ozel_anahtar = ec.generate_private_key(ec.SECP256R1())
@@ -169,26 +171,27 @@ def veriler():
     conn = db_baglan()
     c = conn.cursor()
     c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
-    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in c.fetchall()]
+    tum_kul = c.fetchall()
+    ad_map = {r[0]: (r[1] + (f" ({r[2]})" if r[2] else "")) for r in tum_kul}
+    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in tum_kul]
+
     c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar WHERE tur != 'ozel' ORDER BY id ASC")
     odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
+
+    c.execute("""
+        SELECT DISTINCT m.oda_kodu
+        FROM mesajlar m
+        WHERE (m.oda_kodu LIKE %s OR m.oda_kodu LIKE %s)
+          AND m.id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
+    """, (f"ozel_{kadi}_%", f"ozel_%_{kadi}", kadi))
+    for (okod,) in c.fetchall():
+        parcalar = [p for p in okod.replace("ozel_", "", 1).split("_") if p != kadi]
+        karsi_kadi = parcalar[0] if parcalar else ""
+        karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
+        odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
+
     conn.close()
     return jsonify({"kisiler": kisiler, "odalar": odalar})
-
-@app.route("/api/rehber_eslestir", methods=["POST"])
-def rehber_eslestir():
-    d = request.json
-    benim_kadi = d.get("benim_kadi", "").strip().lower()
-    numaralar = d.get("numaralar", [])
-    temiz_liste = list({tel_temizle(n) for n in numaralar if len(tel_temizle(n)) == 10})
-    if not temiz_liste:
-        return jsonify({"kayitli_teller": []})
-    conn = db_baglan()
-    c = conn.cursor()
-    c.execute("SELECT RIGHT(telefon, 10), kullanici_adi, gorunen_ad, unvan FROM kullanicilar WHERE RIGHT(telefon, 10) = ANY(%s) AND kullanici_adi != %s", (temiz_liste, benim_kadi))
-    eslesenler = [{"telefon": r[0], "kadi": r[1], "gorunen_ad": r[2], "unvan": r[3] or ""} for r in c.fetchall()]
-    conn.close()
-    return jsonify({"eslesenler": eslesenler})
 
 @app.route("/api/oda_olustur", methods=["POST"])
 def oda_olustur():
@@ -210,16 +213,21 @@ def oda_olustur():
 def oda_sil():
     d = request.json
     kod = d.get("oda_kodu", "")
+    benim_kadi = d.get("benim_kadi", "").strip().lower()
     if not kod or kod == "genel":
         return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari basili tutarak silebilirsiniz."})
     conn = db_baglan()
     c = conn.cursor()
+    if kod.startswith("ozel_") and benim_kadi:
+        c.execute("INSERT INTO gizli_mesajlar (kadi, mesaj_id) SELECT %s, id FROM mesajlar WHERE oda_kodu=%s ON CONFLICT DO NOTHING", (benim_kadi, kod))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": True, "mesaj": "Sohbet gecmisi sadece sizin telefonunuzdan temizlendi."})
     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
-    if not kod.startswith("ozel_"):
-        c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
+    c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
-    return jsonify({"ok": True, "mesaj": "Sohbet gecmisi temizlendi."})
+    return jsonify({"ok": True, "mesaj": "Sohbet odasi silindi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
 def oda_dogrula():
@@ -255,10 +263,17 @@ def yeni_mesaj_kontrol():
 
 @app.route("/api/mesajlar/<oda_kodu>")
 def oda_mesajlari(oda_kodu):
+    kadi = request.args.get("kadi", "").strip().lower()
     conn = db_baglan()
     c = conn.cursor()
-    c.execute("SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih FROM mesajlar WHERE oda_kodu=%s ORDER BY id ASC LIMIT 200", (oda_kodu,))
-    liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6]} for r in c.fetchall()]
+    c.execute("""
+        SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih, COALESCE(olusturma_ts, 0)
+        FROM mesajlar
+        WHERE oda_kodu=%s
+          AND id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
+        ORDER BY id ASC LIMIT 200
+    """, (oda_kodu, kadi))
+    liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6], "olusturma_ts": r[7]} for r in c.fetchall()]
     conn.close()
     return jsonify(liste)
 
@@ -267,19 +282,39 @@ def mesaj_sil():
     d = request.json
     mid = d.get("id")
     oda = d.get("oda_kodu", "")
+    kadi = d.get("kadi", "").strip().lower()
+    tur = d.get("tur", "benden")
     conn = db_baglan()
     c = conn.cursor()
-    c.execute("DELETE FROM mesajlar WHERE id=%s", (mid,))
-    conn.commit()
-    conn.close()
-    paket = json.dumps({"tip": "mesaj_silindi", "id": mid, "oda_kodu": oda})
-    for istemci, istemci_odasi in list(bagli_istemciler.items()):
-        if istemci_odasi == oda:
-            try:
-                istemci.send(paket)
-            except Exception:
-                pass
-    return jsonify({"ok": True})
+    if tur == "herkesten":
+        c.execute("SELECT gonderen_kadi, COALESCE(olusturma_ts, 0) FROM mesajlar WHERE id=%s", (mid,))
+        row = c.fetchone()
+        if not row:
+            conn.close()
+            return jsonify({"ok": False, "mesaj": "Mesaj bulunamadi."})
+        gonderen, ts = row
+        simdi_ms = int(datetime.now().timestamp() * 1000)
+        if gonderen != kadi or (ts > 0 and (simdi_ms - ts) > 120000):
+            conn.close()
+            return jsonify({"ok": False, "mesaj": "Herkesten silme suresi (2 dakika) dolmus."})
+        c.execute("DELETE FROM mesajlar WHERE id=%s", (mid,))
+        c.execute("DELETE FROM gizli_mesajlar WHERE mesaj_id=%s", (mid,))
+        conn.commit()
+        conn.close()
+        paket = json.dumps({"tip": "mesaj_silindi", "id": mid, "oda_kodu": oda})
+        for istemci, istemci_odasi in list(bagli_istemciler.items()):
+            if istemci_odasi == oda or oda.startswith("ozel_"):
+                try:
+                    istemci.send(paket)
+                except Exception:
+                    pass
+        return jsonify({"ok": True, "mesaj": "Mesaj herkesten silindi."})
+    else:
+        if kadi:
+            c.execute("INSERT INTO gizli_mesajlar (kadi, mesaj_id) VALUES (%s, %s) ON CONFLICT DO NOTHING", (kadi, mid))
+        conn.commit()
+        conn.close()
+        return jsonify({"ok": True, "mesaj": "Mesaj sizden silindi."})
 
 @app.route("/api/dosya_yukle", methods=["POST"])
 def dosya_yukle():
@@ -362,12 +397,13 @@ def websocket_baglanti(ws):
                 tarih = datetime.now().strftime("%d.%m.%Y %H:%M")
                 conn = db_baglan()
                 c = conn.cursor()
-                c.execute("INSERT INTO mesajlar (oda_kodu, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih) VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id", (oda, kadi, etiket, icerik, dosya_adi, dosya_yolu, tarih))
+                simdi_ts = int(datetime.now().timestamp() * 1000)
+                c.execute("INSERT INTO mesajlar (oda_kodu, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih, olusturma_ts) VALUES (%s, %s, %s, %s, %s, %s, %s, %s) RETURNING id", (oda, kadi, etiket, icerik, dosya_adi, dosya_yolu, tarih, simdi_ts))
                 mid = c.fetchone()[0]
                 conn.commit()
                 conn.close()
                 push_bildirim_at(oda, kadi, etiket, icerik, dosya_adi)
-                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih})
+                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih, "olusturma_ts": simdi_ts})
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci_odasi == oda or oda.startswith("ozel_"):
                         try:
