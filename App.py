@@ -536,9 +536,9 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (gonderen_kadi,))
     aboneler = c.fetchall()
     conn.close()
-    veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket})
-    for kadi_alici, ab_json in aboneler:
+        for kadi_alici, ab_json in aboneler:
         try:
+            veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket, "alici_kadi": kadi_alici})
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
