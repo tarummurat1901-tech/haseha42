@@ -782,7 +782,10 @@ function mesajCiz(m) {
     const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_yolu);
     ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
   }
-  const icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline;">$1</a>');
+    let icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline;">$1</a>');
+  if ((m.icerik || "").includes("CANLI_KONUM_PAYLASIMI")) {
+    icerikHtml = `<div>🔴 <b>Canli Hareketli Konum Paylasildi</b></div><button onclick="canliIzlemeAc('${m.kadi}', '${m.etiket}')" style="background:#d32f2f; padding:8px 12px; font-size:13px; margin-top:6px;">🗺️ Haritada Canli Izle</button>`;
+  }
   const div = document.createElement("div");
   div.id = `msg-${m.id}`;
   div.className = `balon ${benim ? 'ben' : ''}`;
