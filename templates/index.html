@@ -298,7 +298,8 @@ async function pushAboneligiBaslat() {
   try {
     const izin = await Notification.requestPermission();
     if (izin !== "granted") return;
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await navigator.serviceWorker.register("/static/sw.js", { updateViaCache: "none" });
+    await reg.update();
     const r = await fetch("/api/vapid_public");
     const d = await r.json();
     if (!d.public_key) return;
