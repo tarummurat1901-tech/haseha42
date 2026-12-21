@@ -1,30 +1,32 @@
 self.addEventListener("push", (event) => {
-  let veri = { baslik: "HaSeHa Mesaj", metin: "Yeni mesajiniz var.", oda_kodu: "", oda_adi: "" };
+  let veri = { baslik: "HaSeHa Mesaj", metin: "Yeni mesajiniz var.", oda_kodu: "", oda_adi: "", alici_kadi: "" };
   try {
     if (event.data) veri = event.data.json();
   } catch (e) {}
-  event.waitUntil(
-      if (veri.oda_kodu && veri.alici_kadi) {
-    fetch("/api/mesaj_durum", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        oda_kodu: veri.oda_kodu,
-        kadi: veri.alici_kadi,
-        durum: "iletildi"
-      })
-    }).catch(() => {});
-  }
-    self.registration.showNotification(veri.baslik, {
-      body: veri.metin,
-      icon: "/static/ikon.png",
-      badge: "/static/ikon.png",
-      silent: false,
-      renotify: true,
-      tag: "haseha-yeni-mesaj-" + Date.now(),
-      data: { oda_kodu: veri.oda_kodu, oda_adi: veri.oda_adi }
-    })
-  );
+
+  const teslimBildir = (veri.oda_kodu && veri.alici_kadi)
+    ? fetch("/api/mesaj_durum", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          oda_kodu: veri.oda_kodu,
+          kadi: veri.alici_kadi,
+          durum: "iletildi"
+        })
+      }).catch(() => {})
+    : Promise.resolve();
+
+  const bildirimGoster = self.registration.showNotification(veri.baslik, {
+    body: veri.metin,
+    icon: "/static/ikon.png",
+    badge: "/static/ikon.png",
+    silent: false,
+    renotify: true,
+    tag: "haseha-yeni-mesaj-" + Date.now(),
+    data: { oda_kodu: veri.oda_kodu, oda_adi: veri.oda_adi }
+  });
+
+  event.waitUntil(Promise.all([teslimBildir, bildirimGoster]));
 });
 
 self.addEventListener("install", (event) => {
