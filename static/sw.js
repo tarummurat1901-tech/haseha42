@@ -4,6 +4,17 @@ self.addEventListener("push", (event) => {
     if (event.data) veri = event.data.json();
   } catch (e) {}
   event.waitUntil(
+      if (veri.oda_kodu && veri.alici_kadi) {
+    fetch("/api/mesaj_durum", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        oda_kodu: veri.oda_kodu,
+        kadi: veri.alici_kadi,
+        durum: "iletildi"
+      })
+    }).catch(() => {});
+  }
     self.registration.showNotification(veri.baslik, {
       body: veri.metin,
       icon: "/static/ikon.png",
