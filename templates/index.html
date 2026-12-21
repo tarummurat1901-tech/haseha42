@@ -247,7 +247,12 @@ function wsBaglan() {
   };
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
-    if (m.tip === "mesaj_silindi" && m.oda_kodu === aktifOda) {
+       if (m.tip === "canli_konum") {
+      canliKonumGuncellemesiGeldi(m);
+      return;
+    }
+
+   if (m.tip === "mesaj_silindi" && m.oda_kodu === aktifOda) {
       const el = document.getElementById(`msg-${m.id}`);
       if (el) el.remove();
       return;
