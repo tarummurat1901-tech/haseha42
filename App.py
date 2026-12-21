@@ -18,6 +18,16 @@ app = Flask(__name__)
 app.config["SECRET_KEY"] = "mobil-sohbet-2026"
 app.config["UPLOAD_FOLDER"] = "uploads"
 os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+import urllib.request
+_base = "https:" + "//unpkg." + "com/leaflet@1.9.4/dist/"
+for _fn in ["leaflet.css", "leaflet.js"]:
+    _url = _base + _fn
+    _p = os.path.join("static", _fn)
+    if not os.path.exists(_p):
+        try:
+            urllib.request.urlretrieve(_url, _p)
+        except Exception:
+            pass
 
 sock = Sock(app)
 bagli_istemciler = {}
