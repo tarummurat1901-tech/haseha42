@@ -911,7 +911,7 @@ function haritadanKonumGonder(tur) {
   const enlem = hedef.enlem.toFixed(6);
   const boylam = hedef.boylam.toFixed(6);
   const protokol = "https:" + "//";
-  const haritaLink = protokol + "www.google." + "com/maps?q=" + enlem + "," + boylam;
+  const haritaLink = protokol + "maps.google." + "com/?q=" + enlem + "," + boylam;
   const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
   const baslik = (tur === "mevcut") ? "📍 Mevcut Konumum" : "📌 Secili Konum";
 
