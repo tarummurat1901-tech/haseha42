@@ -658,6 +658,13 @@ async function sohbetiSil() {
   if (d.ok) listeyeDon();
 }
 
+const bendenSilinenIdler = new Set(JSON.parse(localStorage.getItem("benden_silinen_idler") || "[]").map(Number));
+
+function silinenIdKaydet(id) {
+  bendenSilinenIdler.add(Number(id));
+  localStorage.setItem("benden_silinen_idler", JSON.stringify(Array.from(bendenSilinenIdler)));
+}
+
 async function mesajSil(id, tur = "benden") {
   const onayMetni = tur === "herkesten"
     ? "Bu mesaj herkesten kalici olarak silinsin mi?"
@@ -669,6 +676,7 @@ async function mesajSil(id, tur = "benden") {
   });
   const d = await res.json();
   if (!d.ok) return alert(d.mesaj || "Mesaj silinemedi.");
+  silinenIdKaydet(id);
   const el = document.getElementById(`msg-${id}`);
   if (el) el.remove();
 }
@@ -682,6 +690,10 @@ function mesajSecenekAc(m) {
   const gecenSure = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 999999;
   const ikiDakikaIcinde = benimMesajim && (gecenSure <= 120000);
 
+  const bendenBtn = document.getElementById("btn-secili-benden-sil");
+  if (bendenBtn) {
+    bendenBtn.style.display = "block";
+  }
   const herkestenBtn = document.getElementById("btn-secili-herkesten-sil");
   if (herkestenBtn) {
     herkestenBtn.style.display = ikiDakikaIcinde ? "block" : "none";
@@ -724,7 +736,9 @@ function seciliMesajSil(tur = "benden") {
   document.getElementById("modal-mesaj-secenek").classList.add("gizli");
   if (seciliMesajObj) mesajSil(seciliMesajObj.id, tur);
 }
+
 function mesajCiz(m) {
+  if (bendenSilinenIdler.has(Number(m.id))) return;
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
   const benim = m.kadi === aktifKul.kadi;
@@ -740,7 +754,7 @@ function mesajCiz(m) {
   div.style.userSelect = "none";
   div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span></div>`;
   div.addEventListener("touchstart", () => {
-    basiliTutZamanlayici = setTimeout(() => mesajSecenekAc(m), 500);
+    basiliTutZamanlayici = setTimeout(() => mesajSecenekAc(m), 1000);
   }, { passive: true });
   div.addEventListener("touchend", () => clearTimeout(basiliTutZamanlayici));
   div.addEventListener("touchmove", () => clearTimeout(basiliTutZamanlayici));
