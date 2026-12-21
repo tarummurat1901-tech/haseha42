@@ -630,7 +630,7 @@ async function odayaGir(kod, ad, kilitli) {
   document.getElementById("sohbet-alani").classList.remove("gizli");
   document.getElementById("sohbet-baslik").innerText = ad;
   document.getElementById("btn-oda-sil").classList.toggle("gizli", kod === "genel");
-  const res = await fetch(`/api/mesajlar/${kod}`);
+  const res = await fetch(`/api/mesajlar/${kod}?kadi=${encodeURIComponent(aktifKul.kadi)}`);
   const liste = await res.json();
   const kutu = document.getElementById("mesajlar");
   kutu.innerHTML = "";
@@ -644,32 +644,47 @@ function listeyeDon() {
 
 async function sohbetiSil() {
   if (!aktifOda || aktifOda === "genel") return;
-  if (!confirm("Bu sohbet odasi ve icindeki tum mesajlar kalici olarak silinsin mi?")) return;
+  const uyari = aktifOda.startsWith("ozel_")
+    ? "Bu ozel sohbet gecmisi sadece sizin telefonunuzdan silinsin mi?"
+    : "Bu sohbet odasi ve icindeki tum mesajlar kalici olarak silinsin mi?";
+  if (!confirm(uyari)) return;
   const res = await fetch("/api/oda_sil", {
     method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({oda_kodu: aktifOda})
+    body: JSON.stringify({oda_kodu: aktifOda, benim_kadi: aktifKul.kadi})
   });
   const d = await res.json();
   alert(d.mesaj);
   if (d.ok) listeyeDon();
 }
 
-async function mesajSil(id) {
-  if (!confirm("Bu mesaj herkesten silinsin mi?")) return;
-  await fetch("/api/mesaj_sil", {
+async function mesajSil(id, tur = "benden") {
+  const onayMetni = tur === "herkesten"
+    ? "Bu mesaj herkesten kalici olarak silinsin mi?"
+    : "Bu mesaj sadece sizin ekraninizdan silinsin mi?";
+  if (!confirm(onayMetni)) return;
+  const res = await fetch("/api/mesaj_sil", {
     method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({id: id, oda_kodu: aktifOda})
+    body: JSON.stringify({id: id, oda_kodu: aktifOda, kadi: aktifKul.kadi, tur: tur})
   });
+  const d = await res.json();
+  if (!d.ok) return alert(d.mesaj || "Mesaj silinemedi.");
   const el = document.getElementById(`msg-${id}`);
   if (el) el.remove();
 }
+
 let seciliMesajObj = null;
 let basiliTutZamanlayici = null;
 
 function mesajSecenekAc(m) {
   seciliMesajObj = m;
-  const silBtn = document.getElementById("btn-secili-sil");
-  if (silBtn) silBtn.style.display = (m.kadi === aktifKul.kadi) ? "block" : "none";
+  const benimMesajim = (m.kadi === aktifKul.kadi);
+  const gecenSure = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 999999;
+  const ikiDakikaIcinde = benimMesajim && (gecenSure <= 120000);
+
+  const herkestenBtn = document.getElementById("btn-secili-herkesten-sil");
+  if (herkestenBtn) {
+    herkestenBtn.style.display = ikiDakikaIcinde ? "block" : "none";
+  }
   document.getElementById("modal-mesaj-secenek").classList.remove("gizli");
 }
 
@@ -677,7 +692,7 @@ function seciliMesajEposta() {
   document.getElementById("modal-mesaj-secenek").classList.add("gizli");
   if (seciliMesajObj) {
     const mailVeri = encodeURIComponent(JSON.stringify({icerik: seciliMesajObj.icerik, dosya_yolu: seciliMesajObj.dosya_yolu, etiket: seciliMesajObj.etiket}));
-        epostaAt(mailVeri);
+    epostaAt(mailVeri);
   }
 }
 
@@ -704,11 +719,10 @@ function seciliMesajKopyala() {
   alert("Mesaj kopyalandi!");
 }
 
-function seciliMesajSil() {
+function seciliMesajSil(tur = "benden") {
   document.getElementById("modal-mesaj-secenek").classList.add("gizli");
-  if (seciliMesajObj) mesajSil(seciliMesajObj.id);
+  if (seciliMesajObj) mesajSil(seciliMesajObj.id, tur);
 }
-
 function mesajCiz(m) {
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
@@ -898,7 +912,7 @@ document.addEventListener("visibilitychange", async () => {
       wsBaglan();
     }
     if (aktifOda) {
-      const res = await fetch(`/api/mesajlar/${aktifOda}`);
+      const mRes = await fetch(`/api/mesajlar/${aktifOda}?kadi=${encodeURIComponent(aktifKul.kadi)}`);
       const liste = await res.json();
       liste.forEach(mesajCiz);
     }
@@ -924,7 +938,7 @@ setInterval(async () => {
       telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket, m.id);
     });
     if (aktifOda) {
-      const mRes = await fetch(`/api/mesajlar/${aktifOda}`);
+      const mRes = await fetch(`/api/mesajlar/${aktifOda}?kadi=${encodeURIComponent(aktifKul.kadi)}`);
       const liste = await mRes.json();
       if (liste.length > 0) {
         sonBilinenMesajId = Math.max(sonBilinenMesajId, liste.at(-1).id);
