@@ -146,6 +146,7 @@
 <div id="modal-mesaj-secenek" class="modal gizli" onclick="if(event.target===this) this.classList.add('gizli')">
   <div class="kart" style="width:100%; max-width:340px; text-align:center;">
     <h3 style="margin-top:0; font-size:16px; color:#075e54;">Mesaj Secenekleri</h3>
+    <div id="mesaj-durum-bilgi" style="font-size:12px; color:#37474f; background:#f1f8e9; border:1px solid #c5e1a5; border-radius:8px; padding:7px; margin-bottom:10px; display:none;"></div>
     <button onclick="seciliMesajEposta()" style="background:#00695c; margin-bottom:8px;">📧 E-Posta ile Gonder</button>
     <button onclick="seciliMesajPaylas()" style="background:#1565c0; margin-bottom:8px;">📤 Diger Uygulamalarla Paylas</button>
     <button onclick="seciliMesajKopyala()" style="background:#455a64; margin-bottom:8px;">📋 Metni Kopyala</button>
@@ -252,16 +253,39 @@ function wsBaglan() {
       return;
     }
 
-   if (m.tip === "mesaj_silindi" && m.oda_kodu === aktifOda) {
+       if (m.tip === "durum_guncellendi") {
+      (m.idler || []).forEach(id => {
+        const tikEl = document.getElementById(`tik-${id}`);
+        if (tikEl) {
+          tikEl.innerHTML = "✓✓";
+          tikEl.style.color = m.durum === "okundu" ? "#1b9e3e" : "#111111";
+        }
+        if (mesajHafizaMap[id]) {
+          mesajHafizaMap[id].durum = m.durum;
+          if (m.durum === "iletildi" && !mesajHafizaMap[id].iletim_zamani) mesajHafizaMap[id].iletim_zamani = m.zaman;
+          if (m.durum === "okundu") {
+            if (!mesajHafizaMap[id].iletim_zamani) mesajHafizaMap[id].iletim_zamani = m.zaman;
+            mesajHafizaMap[id].okunma_zamani = m.zaman;
+          }
+        }
+      });
+      return;
+    }
+    if (m.tip === "mesaj_silindi" && m.oda_kodu === aktifOda) {
       const el = document.getElementById(`msg-${m.id}`);
       if (el) el.remove();
       return;
     }
     if (aktifKul && m.kadi !== aktifKul.kadi) {
-          sonBilinenMesajId = Math.max(sonBilinenMesajId, Number(m.id || 0));
+      sonBilinenMesajId = Math.max(sonBilinenMesajId, Number(m.id || 0));
       telefonBildirimiGoster(`💬 ${m.etiket}`, m.icerik || `📎 ${m.dosya_adi}`, m.oda_kodu, m.etiket, m.id);
+      const durumTuru = (m.oda_kodu === aktifOda && document.visibilityState === "visible") ? "okundu" : "iletildi";
+      fetch("/api/mesaj_durum", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({oda_kodu: m.oda_kodu, kadi: aktifKul.kadi, durum: durumTuru})
+      }).catch(() => {});
     }
-if (m.oda_kodu === aktifOda) mesajCiz(m);
+    if (m.oda_kodu === aktifOda) mesajCiz(m);
   };
   ws.onclose = () => setTimeout(wsBaglan, 2000);
 }
@@ -647,6 +671,16 @@ function smsDavetGonder(son10) {
   link.click();
   document.body.removeChild(link);
 }
+const mesajHafizaMap = {};
+
+function okunduBildir(kod) {
+  if (!kod || !aktifKul) return;
+  fetch("/api/mesaj_durum", {
+    method: "POST", headers: {"Content-Type": "application/json"},
+    body: JSON.stringify({oda_kodu: kod, kadi: aktifKul.kadi, durum: "okundu"})
+  }).catch(() => {});
+}
+
 async function odayaGir(kod, ad, kilitli) {
   if (kilitli) {
     const p = prompt("Bu gizli sohbet odasi sifrelidir. Parolayi girin:");
@@ -671,6 +705,7 @@ async function odayaGir(kod, ad, kilitli) {
   const kutu = document.getElementById("mesajlar");
   kutu.innerHTML = "";
   liste.forEach(mesajCiz);
+  okunduBildir(kod);
 }
 
 function listeyeDon() {
@@ -720,19 +755,30 @@ let seciliMesajObj = null;
 let basiliTutZamanlayici = null;
 
 function mesajSecenekAc(m) {
-  seciliMesajObj = m;
-  const benimMesajim = (m.kadi === aktifKul.kadi);
-  const gecenSure = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 999999;
+  const guncelM = mesajHafizaMap[m.id] || m;
+  seciliMesajObj = guncelM;
+  const benimMesajim = (guncelM.kadi === aktifKul.kadi);
+  const gecenSure = guncelM.olusturma_ts ? (Date.now() - Number(guncelM.olusturma_ts)) : 999999;
   const ikiDakikaIcinde = benimMesajim && (gecenSure <= 120000);
 
+  const bilgiKutu = document.getElementById("mesaj-durum-bilgi");
+  if (bilgiKutu) {
+    if (benimMesajim) {
+      const iletim = guncelM.iletim_zamani ? guncelM.iletim_zamani : "Henuz iletilmedi";
+      const okunma = guncelM.okunma_zamani ? guncelM.okunma_zamani : "Henuz okunmadi";
+      bilgiKutu.innerHTML = `<div><b>✓✓ Iletim Zamani:</b> ${iletim}</div><div style="margin-top:3px;"><b>✓✓ Okunma Zamani:</b> ${okunma}</div>`;
+      bilgiKutu.style.display = "block";
+    } else {
+      bilgiKutu.style.display = "none";
+    }
+  }
+
   const bendenBtn = document.getElementById("btn-secili-benden-sil");
-  if (bendenBtn) {
-    bendenBtn.style.display = "block";
-  }
+  if (bendenBtn) bendenBtn.style.display = "block";
+
   const herkestenBtn = document.getElementById("btn-secili-herkesten-sil");
-  if (herkestenBtn) {
-    herkestenBtn.style.display = ikiDakikaIcinde ? "block" : "none";
-  }
+  if (herkestenBtn) herkestenBtn.style.display = ikiDakikaIcinde ? "block" : "none";
+
   document.getElementById("modal-mesaj-secenek").classList.remove("gizli");
 }
 
@@ -774,6 +820,7 @@ function seciliMesajSil(tur = "benden") {
 
 function mesajCiz(m) {
   if (bendenSilinenIdler.has(Number(m.id))) return;
+  mesajHafizaMap[m.id] = m;
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
   const benim = m.kadi === aktifKul.kadi;
@@ -782,16 +829,25 @@ function mesajCiz(m) {
     const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_yolu);
     ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
   }
-   let icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline; font-weight:bold;">$1</a>');
+  let icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline; font-weight:bold;">$1</a>');
   if ((m.icerik || "").startsWith("CANLI_KONUM:")) {
     const link = m.icerik.replace("CANLI_KONUM:", "").trim();
     icerikHtml = `<a href="${link}" target="_blank" style="display:block; background:#ffebee; border:1.5px solid #ef5350; border-radius:10px; padding:10px; color:#b71c1c; text-decoration:none; font-weight:bold;">🔴 Canli Konum Paylasildi<br><span style="font-size:12px; color:#1565c0; text-decoration:underline;">📍 Haritalar Uygulamasinda Acmak Icin Dokunun</span></a>`;
   }
-   const div = document.createElement("div");
+
+  let tikHtml = "";
+  if (benim) {
+    const dur = m.durum || "gonderildi";
+    const tikSembol = dur === "gonderildi" ? "✓" : "✓✓";
+    const tikRenk = dur === "okundu" ? "#1b9e3e" : "#111111";
+    tikHtml = `<span id="tik-${m.id}" style="font-weight:bold; font-size:12px; color:${tikRenk}; margin-left:6px;">${tikSembol}</span>`;
+  }
+
+  const div = document.createElement("div");
   div.id = `msg-${m.id}`;
   div.className = `balon ${benim ? 'ben' : ''}`;
   div.style.userSelect = "none";
-  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span></div>`;
+  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span>${tikHtml}</div>`;
   div.addEventListener("touchstart", () => {
     basiliTutZamanlayici = setTimeout(() => mesajSecenekAc(m), 1000);
   }, { passive: true });
