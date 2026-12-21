@@ -54,6 +54,9 @@ def db_baslat():
     c.execute("CREATE TABLE IF NOT EXISTS push_abonelikler (kadi TEXT PRIMARY KEY, abonelik_json TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_mesajlar (kadi TEXT, mesaj_id INTEGER, PRIMARY KEY (kadi, mesaj_id))")
     c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS olusturma_ts BIGINT DEFAULT 0")
+    c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS durum TEXT DEFAULT 'gonderildi'")
+    c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS iletim_zamani TEXT DEFAULT ''")
+    c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS okunma_zamani TEXT DEFAULT ''")
     c.execute("SELECT deger FROM ayarlar WHERE anahtar='vapid_private'")
     if not c.fetchone():
         ozel_anahtar = ec.generate_private_key(ec.SECP256R1())
@@ -277,15 +280,64 @@ def oda_mesajlari(oda_kodu):
     conn = db_baglan()
     c = conn.cursor()
     c.execute("""
-        SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih, COALESCE(olusturma_ts, 0)
+        SELECT id, gonderen_kadi, gonderen_etiket, icerik, dosya_adi, dosya_yolu, tarih,
+               COALESCE(olusturma_ts, 0), COALESCE(durum, 'gonderildi'), COALESCE(iletim_zamani, ''), COALESCE(okunma_zamani, '')
         FROM mesajlar
         WHERE oda_kodu=%s
           AND id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
         ORDER BY id ASC LIMIT 200
     """, (oda_kodu, kadi))
-    liste = [{"id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3], "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6], "olusturma_ts": r[7]} for r in c.fetchall()]
+    liste = [{
+        "id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3],
+        "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6],
+        "olusturma_ts": r[7], "durum": r[8], "iletim_zamani": r[9], "okunma_zamani": r[10]
+    } for r in c.fetchall()]
     conn.close()
     return jsonify(liste)
+
+@app.route("/api/mesaj_durum", methods=["POST"])
+def mesaj_durum():
+    d = request.json
+    oda = d.get("oda_kodu", "")
+    okuyan_kadi = d.get("kadi", "").strip().lower()
+    yeni_durum = d.get("durum", "okundu")
+    zaman_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+    conn = db_baglan()
+    c = conn.cursor()
+    if yeni_durum == "okundu":
+        c.execute("""
+            UPDATE mesajlar
+            SET durum = 'okundu',
+                okunma_zamani = CASE WHEN okunma_zamani = '' THEN %s ELSE okunma_zamani END,
+                iletim_zamani = CASE WHEN iletim_zamani = '' THEN %s ELSE iletim_zamani END
+            WHERE oda_kodu = %s AND gonderen_kadi != %s AND durum != 'okundu'
+            RETURNING id
+        """, (zaman_str, zaman_str, oda, okuyan_kadi))
+    else:
+        c.execute("""
+            UPDATE mesajlar
+            SET durum = 'iletildi',
+                iletim_zamani = CASE WHEN iletim_zamani = '' THEN %s ELSE iletim_zamani END
+            WHERE oda_kodu = %s AND gonderen_kadi != %s AND durum = 'gonderildi'
+            RETURNING id
+        """, (zaman_str, oda, okuyan_kadi))
+    guncellenen_idler = [r[0] for r in c.fetchall()]
+    conn.commit()
+    conn.close()
+    if guncellenen_idler:
+        paket = json.dumps({
+            "tip": "durum_guncellendi",
+            "oda_kodu": oda,
+            "durum": yeni_durum,
+            "zaman": zaman_str,
+            "idler": guncellenen_idler
+        })
+        for istemci, istemci_odasi in list(bagli_istemciler.items()):
+            try:
+                istemci.send(paket)
+            except Exception:
+                pass
+    return jsonify({"ok": True, "idler": guncellenen_idler, "zaman": zaman_str})
 
 @app.route("/api/mesaj_sil", methods=["POST"])
 def mesaj_sil():
@@ -413,7 +465,7 @@ def websocket_baglanti(ws):
                 conn.commit()
                 conn.close()
                 push_bildirim_at(oda, kadi, etiket, icerik, dosya_adi)
-                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih, "olusturma_ts": simdi_ts})
+                paket = json.dumps({"tip": "yeni_mesaj", "id": mid, "oda_kodu": oda, "kadi": kadi, "etiket": etiket, "icerik": icerik, "dosya_adi": dosya_adi, "dosya_yolu": dosya_yolu, "tarih": tarih, "olusturma_ts": simdi_ts, "durum": "gonderildi", "iletim_zamani": "", "okunma_zamani": ""})
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci_odasi == oda or oda.startswith("ozel_"):
                         try:
