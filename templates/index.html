@@ -7,6 +7,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <title>HaSeHa Mesaj</title>
 <link rel="manifest" href="/static/manifest.json">
+ <link rel="stylesheet" href="https://cloudflare.com" />
+<script src="https://cloudflare.com"></script>
 <style>
   * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   body { margin: 0; background: #ece5dd; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
@@ -150,6 +152,26 @@
     <button id="btn-secili-benden-sil" onclick="seciliMesajSil('benden')" style="background:#ef6c00; margin-bottom:8px; display:block;">🗑️ Benden Sil</button>
     <button id="btn-secili-herkesten-sil" onclick="seciliMesajSil('herkesten')" style="background:#c62828; margin-bottom:8px; display:none;">⛔ Herkesten Sil (2 Dk)</button>
     <button class="ikincil" onclick="document.getElementById('modal-mesaj-secenek').classList.add('gizli')">Vazgec</button>
+  </div>
+</div>
+<div id="modal-harita" class="modal gizli">
+  <div class="kart" style="width:100%; max-width:420px; padding:12px;">
+    <h3 style="margin:0 0 8px 0; font-size:16px; color:#075e54;">📍 Konum Sec ve Gonder</h3>
+    <div id="secim-haritasi" style="width:100%; height:260px; border-radius:10px; border:1px solid #ccc;"></div>
+    <div id="harita-bilgi" style="font-size:12px; color:#444; margin:6px 0; text-align:center;">Haritada farkli bir yere dokunarak konumu degistirebilirsiniz.</div>
+    <button onclick="haritadanKonumGonder('mevcut')" style="background:#128c7e; margin-top:4px;">📍 Mevcut Konumumu Gonder</button>
+    <button onclick="haritadanKonumGonder('secili')" style="background:#1565c0; margin-top:6px;">📌 Haritada Secili Konumu Gonder</button>
+    <button onclick="canliKonumBaslat()" style="background:#d32f2f; margin-top:6px;">🔴 Canli / Hareketli Konum Paylas</button>
+    <button class="ikincil" onclick="haritaModalKapat()" style="margin-top:6px;">Vazgec</button>
+  </div>
+</div>
+
+<div id="modal-canli-izle" class="modal gizli">
+  <div class="kart" style="width:100%; max-width:420px; padding:12px;">
+    <h3 id="canli-izle-baslik" style="margin:0 0 8px 0; font-size:16px; color:#d32f2f;">🔴 Canli Konum Izleniyor</h3>
+    <div id="izleme-haritasi" style="width:100%; height:280px; border-radius:10px; border:1px solid #ccc;"></div>
+    <div id="canli-izle-durum" style="font-size:12px; color:#444; margin:6px 0; text-align:center;">Konum guncellemeleri bekleniyor...</div>
+    <button class="ikincil" onclick="canliIzlemeKapat()">Kapat</button>
   </div>
 </div>
 
