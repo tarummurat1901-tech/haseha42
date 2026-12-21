@@ -355,8 +355,16 @@ window.addEventListener("popstate", () => {
 
 async function anaEkraniAc(geriGeldi = false) {
   if (!geriGeldi) history.pushState({sayfa: "ana"}, "");
-   if ("Notification" in window && Notification.permission === "default") {
+  if ("Notification" in window && Notification.permission === "default") {
     Notification.requestPermission();
+  }
+  if ("geolocation" in navigator && navigator.permissions) {
+    navigator.permissions.query({ name: "geolocation" }).then((durum) => {
+      if (durum.state === "prompt") {
+        navigator.geolocation.getCurrentPosition(() => {}, () => {}, { timeout: 5000 });
+      }
+    }).catch(() => {});
+  }
   }
    pushAboneligiBaslat();
   if (ws && ws.readyState === WebSocket.OPEN && aktifKul) ws.send(JSON.stringify({tip: "kimlik", kadi: aktifKul.kadi}));
@@ -796,38 +804,51 @@ async function dosyaGonder(inputId = "dosya-sec") {
   inp.value = "";
 }
 
+function konumuMesajOlarakYolla(pos) {
+  const enlem = pos.coords.latitude.toFixed(6);
+  const boylam = pos.coords.longitude.toFixed(6);
+  const protokol = "https:" + "//";
+  const haritaLink = protokol + "www.google." + "com/maps?q=" + enlem + "," + boylam;
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({
+      tip: "mesaj",
+      oda_kodu: aktifOda,
+      kadi: aktifKul.kadi,
+      etiket: etiket,
+      icerik: `📍 Canli Konumum: ${haritaLink}`,
+      dosya_adi: "",
+      dosya_yolu: ""
+    }));
+  } else {
+    wsBaglan();
+    alert("Baglanti yenileniyor, lutfen 2 saniye sonra tekrar Konum butonuna basin.");
+  }
+}
+
 function konumGonder() {
   if (!navigator.geolocation) {
     return alert("Cihaziniz konum paylasimini desteklemiyor.");
-  }
+  }https://github.com/tarummurat1901-tech/haseha42/tree/main
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      const enlem = pos.coords.latitude.toFixed(6);
-      const boylam = pos.coords.longitude.toFixed(6);
-            const protokol = "https:" + "//";
-      const haritaLink = protokol + "www.google." + "com/maps?q=" + enlem + "," + boylam;
-      const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          tip: "mesaj",
-          oda_kodu: aktifOda,
-          kadi: aktifKul.kadi,
-          etiket: etiket,
-          icerik: `📍 Canli Konumum: ${haritaLink}`,
-          dosya_adi: "",
-          dosya_yolu: ""
-        }));
+    konumuMesajOlarakYolla,
+    (err) => {
+      if (err.code === 1) {
+        alert("Konum izni engellenmis gorunuyor. Lutfen adres cubugundaki kilit/izin simgesinden veya uygulama ayarlarindan Konum iznine 'Izin Ver' secin.");
       } else {
-        wsBaglan();
-        alert("Baglanti yenileniyor, lutfen 2 saniye sonra tekrar Konum butonuna basin.");
+        navigator.geolocation.getCurrentPosition(
+          konumuMesajOlarakYolla,
+          (err2) => {
+            alert("Konum su an alinamadi (" + err2.message + "). Wi-Fi acik veya acik alanda tekrar deneyin.");
+          },
+          { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 }
+        );
       }
     },
-    (err) => {
-      alert("Konum izni reddedildi veya GPS kapali. Lutfen telefon ayarlarindan Konum iznini acin.");
-    },
-    { enableHighAccuracy: true, timeout: 10000 }
+    { enableHighAccuracy: true, timeout: 7000, maximumAge: 30000 }
   );
 }
+
 
 async function epostaAt(veriStr) {
   const v = JSON.parse(decodeURIComponent(veriStr));
