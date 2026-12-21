@@ -301,7 +301,7 @@ def mesaj_durum():
     oda = d.get("oda_kodu", "")
     okuyan_kadi = d.get("kadi", "").strip().lower()
     yeni_durum = d.get("durum", "okundu")
-    zaman_str = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+    zaman_str = datetime.now().strftime("%d.%m.%Y %H:%M")
     conn = db_baglan()
     c = conn.cursor()
     if yeni_durum == "okundu":
