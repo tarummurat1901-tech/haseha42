@@ -489,6 +489,16 @@ def websocket_baglanti(ws):
                             istemci.send(paket)
                         except Exception:
                             pass
+            elif veri.get("tip") in ("arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"):
+                hedef_kadi = veri.get("hedef_kadi", "")
+                oda = veri.get("oda_kodu", "")
+                paket = json.dumps(veri)
+                for istemci, istemci_odasi in list(bagli_istemciler.items()):
+                    if istemci != ws:
+                        try:
+                            istemci.send(paket)
+                        except Exception:
+                            pass
 
 
     finally:
