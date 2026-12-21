@@ -147,7 +147,8 @@
     <button onclick="seciliMesajEposta()" style="background:#00695c; margin-bottom:8px;">📧 E-Posta ile Gonder</button>
     <button onclick="seciliMesajPaylas()" style="background:#1565c0; margin-bottom:8px;">📤 Diger Uygulamalarla Paylas</button>
     <button onclick="seciliMesajKopyala()" style="background:#455a64; margin-bottom:8px;">📋 Metni Kopyala</button>
-    <button id="btn-secili-sil" onclick="seciliMesajSil()" style="background:#c62828; margin-bottom:8px;">🗑️ Mesaji Sil</button>
+    <button id="btn-secili-benden-sil" onclick="seciliMesajSil('benden')" style="background:#ef6c00; margin-bottom:8px; display:block;">🗑️ Benden Sil</button>
+    <button id="btn-secili-herkesten-sil" onclick="seciliMesajSil('herkesten')" style="background:#c62828; margin-bottom:8px; display:none;">⛔ Herkesten Sil (2 Dk)</button>
     <button class="ikincil" onclick="document.getElementById('modal-mesaj-secenek').classList.add('gizli')">Vazgec</button>
   </div>
 </div>
