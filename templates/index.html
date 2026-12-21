@@ -281,11 +281,36 @@ function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "", mesajI
 
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("message", (event) => {
-    if (event.data && event.data.tip === "bildirim_tiklandi" && event.data.oda_kodu) {
+    if (!event.data) return;
+    if (event.data.tip === "bildirim_tiklandi" && event.data.oda_kodu) {
       odayaGir(event.data.oda_kodu, event.data.oda_adi || "Sohbet", false);
+    } else if (event.data.tip === "gelen_arama_bildirimi" && event.data.arayan_kadi) {
+      bekleyenArama = event.data;
+      aramayiCevapla();
     }
   });
 }
+
+window.addEventListener("load", () => {
+  const p = new URLSearchParams(location.search);
+  if (p.get("cagri_id") && p.get("arayan_kadi")) {
+    const aramaVeri = {
+      cagri_id: p.get("cagri_id"),
+      arayan_kadi: p.get("arayan_kadi"),
+      arayan_etiket: p.get("arayan_etiket") || p.get("arayan_kadi"),
+      tur: p.get("tur") || "goruntulu",
+      oda_kodu: p.get("oda") || ""
+    };
+    history.replaceState({}, "", "/");
+    setTimeout(() => {
+      if (aktifKul) {
+        bekleyenArama = aramaVeri;
+        aramayiCevapla();
+      }
+    }, 1200);
+  }
+});
+
 let ws = null;
 function wsBaglan() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
@@ -1229,10 +1254,33 @@ let zilZamanlayici = null;
 const peerMap = {};
 const rtcAyar = { iceServers: [{ urls: "stun:" + "stun.l.google." + "com:19302" }] };
 
+function telefonZiliCal() {
+  try {
+    sesMotorunuUyandir();
+    if (navigator.vibrate) navigator.vibrate([500, 200, 500, 1200]);
+    if (!ortakAudioCtx) return;
+    const simdi = ortakAudioCtx.currentTime;
+    [0, 0.55].forEach((gecikme) => {
+      [440, 480].forEach((frekans) => {
+        const osc = ortakAudioCtx.createOscillator();
+        const gain = ortakAudioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(frekans, simdi + gecikme);
+        gain.gain.setValueAtTime(0.35, simdi + gecikme);
+        gain.gain.exponentialRampToValueAtTime(0.001, simdi + gecikme + 0.42);
+        osc.connect(gain);
+        gain.connect(ortakAudioCtx.destination);
+        osc.start(simdi + gecikme);
+        osc.stop(simdi + gecikme + 0.43);
+      });
+    });
+  } catch (e) {}
+}
+
 function zilSesiBaslat() {
   zilSesiDurdur();
-  bildirimSesiCal();
-  zilZamanlayici = setInterval(bildirimSesiCal, 2200);
+  telefonZiliCal();
+  zilZamanlayici = setInterval(telefonZiliCal, 2400);
 }
 
 function zilSesiDurdur() {
@@ -1240,6 +1288,7 @@ function zilSesiDurdur() {
     clearInterval(zilZamanlayici);
     zilZamanlayici = null;
   }
+  if (navigator.vibrate) navigator.vibrate(0);
 }
 
 async function medyaHazirla(tur) {
