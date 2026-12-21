@@ -410,6 +410,25 @@ def websocket_baglanti(ws):
                             istemci.send(paket)
                         except Exception:
                             pass
+            elif veri.get("tip") == "canli_konum":
+                oda = veri.get("oda_kodu", "")
+                paket = json.dumps({
+                    "tip": "canli_konum",
+                    "oda_kodu": oda,
+                    "kadi": veri.get("kadi", ""),
+                    "etiket": veri.get("etiket", ""),
+                    "enlem": veri.get("enlem"),
+                    "boylam": veri.get("boylam"),
+                    "aktif": veri.get("aktif", True)
+                })
+                for istemci, istemci_odasi in list(bagli_istemciler.items()):
+                    if istemci != ws and (istemci_odasi == oda or oda.startswith("ozel_")):
+                        try:
+                            istemci.send(paket)
+                        except Exception:
+                            pass
+
+
     finally:
         bagli_istemciler.pop(ws, None)
 
