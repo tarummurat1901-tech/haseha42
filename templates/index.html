@@ -787,6 +787,91 @@ function mesajCiz(m) {
     const link = m.icerik.replace("CANLI_KONUM:", "").trim();
     icerikHtml = `<a href="${link}" target="_blank" style="display:block; background:#ffebee; border:1.5px solid #ef5350; border-radius:10px; padding:10px; color:#b71c1c; text-decoration:none; font-weight:bold;">🔴 Canli Konum Paylasildi<br><span style="font-size:12px; color:#1565c0; text-decoration:underline;">📍 Haritalar Uygulamasinda Acmak Icin Dokunun</span></a>`;
   }
+   const div = document.createElement("div");
+  div.id = `msg-${m.id}`;
+  div.className = `balon ${benim ? 'ben' : ''}`;
+  div.style.userSelect = "none";
+  div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span></div>`;
+  div.addEventListener("touchstart", () => {
+    basiliTutZamanlayici = setTimeout(() => mesajSecenekAc(m), 1000);
+  }, { passive: true });
+  div.addEventListener("touchend", () => clearTimeout(basiliTutZamanlayici));
+  div.addEventListener("touchmove", () => clearTimeout(basiliTutZamanlayici));
+  div.addEventListener("contextmenu", (e) => {
+    e.preventDefault();
+    mesajSecenekAc(m);
+  });
+  kutu.appendChild(div);
+  kutu.scrollTop = kutu.scrollHeight;
+}
+
+function mesajGonder() {
+  const inp = document.getElementById("mesaj-input");
+  const metin = inp.value.trim();
+  if (!metin) return;
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: metin, dosya_adi: "", dosya_yolu: ""}));
+    inp.value = "";
+  } else {
+    wsBaglan();
+    alert("Baglanti yenileniyor, lutfen 2 saniye sonra tekrar deneyin.");
+  }
+}
+
+async function dosyaGonder(inputId) {
+  const inp = document.getElementById(inputId);
+  const dosya = inp.files[0];
+  if (!dosya) return;
+  const fd = new FormData();
+  fd.append("dosya", dosya);
+  const res = await fetch("/api/dosya_yukle", {method: "POST", body: fd});
+  const d = await res.json();
+  inp.value = "";
+  if (!d.ok) return alert(d.mesaj);
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: "", dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu}));
+  }
+}
+
+let secimHaritaObj = null;
+let secimIsaretci = null;
+let mevcutKoordinat = { enlem: 38.4237, boylam: 27.1428 };
+let seciliKoordinat = { enlem: 38.4237, boylam: 27.1428 };
+let canliIzlemeId = null;
+
+function konumGonder() {
+  if (!navigator.geolocation) {
+    return alert("Cihaziniz konum paylasimini desteklemiyor.");
+  }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => {
+      mevcutKoordinat = { enlem: pos.coords.latitude, boylam: pos.coords.longitude };
+      seciliKoordinat = { ...mevcutKoordinat };
+      haritaSecimPenceresiAc(true);
+    },
+    (err) => {
+      if (err.code === 1) {
+        alert("Konum izni engellenmis gorunuyor. Tarayici adres cubugundaki izin simgesinden veya uygulama ayarlarindan Konum iznine 'Izin Ver' secin.");
+      } else {
+        navigator.geolocation.getCurrentPosition(
+          (pos2) => {
+            mevcutKoordinat = { enlem: pos2.coords.latitude, boylam: pos2.coords.longitude };
+            seciliKoordinat = { ...mevcutKoordinat };
+            haritaSecimPenceresiAc(true);
+          },
+          () => {
+            haritaSecimPenceresiAc(false);
+          },
+          { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 }
+        );
+      }
+    },
+    { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 }
+  );
+}
+
 function haritaSecimPenceresiAc(gpsBulundu) {
   document.getElementById("modal-harita").classList.remove("gizli");
   document.getElementById("harita-bilgi").innerText = gpsBulundu
