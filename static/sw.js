@@ -4,6 +4,26 @@ self.addEventListener("push", (event) => {
     if (event.data) veri = event.data.json();
   } catch (e) {}
 
+  if (veri.tip === "gelen_arama") {
+    const aramaBildirim = self.registration.showNotification(veri.baslik || "📞 Gelen Arama", {
+      body: veri.metin || "Cevaplamak icin dokunun",
+      icon: "/static/ikon.png",
+      badge: "/static/ikon.png",
+      silent: false,
+      renotify: true,
+      requireInteraction: true,
+      vibrate:,
+      tag: "haseha-gelen-arama-" + (veri.cagri_id || Date.now()),
+      actions: [
+        { action: "cevapla", title: "✅ Cevapla" },
+        { action: "reddet", title: "❌ Reddet" }
+      ],
+      data: veri
+    });
+    event.waitUntil(aramaBildirim);
+    return;
+  }
+
   const teslimBildir = (veri.oda_kodu && veri.alici_kadi)
     ? fetch("/api/mesaj_durum", {
         method: "POST",
@@ -40,6 +60,34 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const veri = event.notification.data || {};
+
+  if (veri.tip === "gelen_arama") {
+    if (event.action === "reddet") return;
+    const aramaUrl = `/?cagri_id=${encodeURIComponent(veri.cagri_id || "")}&arayan_kadi=${encodeURIComponent(veri.arayan_kadi || "")}&arayan_etiket=${encodeURIComponent(veri.arayan_etiket || "")}&tur=${encodeURIComponent(veri.tur || "goruntulu")}&oda=${encodeURIComponent(veri.oda_kodu || "")}`;
+    event.waitUntil(
+      clients.matchAll({ type: "window", includeUncontrolled: true }).then((pencereListesi) => {
+        for (const pencere of pencereListesi) {
+          if ("focus" in pencere) {
+            pencere.focus();
+            pencere.postMessage({
+              tip: "gelen_arama_bildirimi",
+              cagri_id: veri.cagri_id,
+              arayan_kadi: veri.arayan_kadi,
+              arayan_etiket: veri.arayan_etiket,
+              tur: veri.tur || "goruntulu",
+              oda_kodu: veri.oda_kodu
+            });
+            return;
+          }
+        }
+        if (clients.openWindow) {
+          return clients.openWindow(aramaUrl);
+        }
+      })
+    );
+    return;
+  }
+
   const hedefUrl = veri.oda_kodu ? `/?oda=${encodeURIComponent(veri.oda_kodu)}&ad=${encodeURIComponent(veri.oda_adi || "Sohbet")}` : "/";
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((pencereListesi) => {
