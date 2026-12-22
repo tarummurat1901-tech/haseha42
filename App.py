@@ -517,8 +517,7 @@ def websocket_baglanti(ws):
                     tur = veri.get("tur", "goruntulu")
                     cagri_id = veri.get("cagri_id", "")
 
-                    if not hedef_cevrimici:
-                        push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
+                    push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
         finally:
             bagli_istemciler.pop(ws, None)
