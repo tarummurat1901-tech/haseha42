@@ -497,7 +497,7 @@ def websocket_baglanti(ws):
                     if istemci != ws:
                         try:
                             istemci.send(paket)
-                            except Exception:
+                        except Exception:
                             pass
                 if veri.get("tip") == "arama_istegi":
                     arayan_kadi = veri.get("arayan_kadi", "")
