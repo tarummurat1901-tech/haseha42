@@ -299,7 +299,8 @@ window.addEventListener("load", () => {
       arayan_kadi: p.get("arayan_kadi"),
       arayan_etiket: p.get("arayan_etiket") || p.get("arayan_kadi"),
       tur: p.get("tur") || "goruntulu",
-      oda_kodu: p.get("oda") || ""
+      oda_kodu: p.get("oda_kodu") || p.get("oda") || ""
+
     };
     history.replaceState({}, "", "/");
     setTimeout(() => {
