@@ -577,7 +577,7 @@ def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hede
     c.execute("SELECT anahtar, deger FROM ayarlar WHERE anahtar IN ('vapid_private', 'vapid_public')")
     anahtarlar = dict(c.fetchall())
     if hedef_kadi:
-        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = %s", (hedef_kadi,))
+        c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE LOWER(kadi) = LOWER(%s)", (hedef_kadi.strip(),))
     elif oda.startswith("ozel_"):
         parcalar = [p for p in oda.replace("ozel_", "", 1).split("_") if p != arayan_kadi]
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = ANY(%s)", (parcalar,))
@@ -600,7 +600,14 @@ def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hede
                 "tur": tur,
                 "cagri_id": cagri_id
             })
-            webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
+            webpush(
+                subscription_info=json.loads(ab_json),
+                data=veri,
+                vapid_private_key=anahtarlar["vapid_private"],
+                vapid_claims={"sub": "mailto:destek@haseha.app"},
+                ttl=30,
+                headers={"Urgency": "high"}
+            )
         except Exception as e:
             print("ARAMA PUSH HATASI:", kadi_alici, e)
 
