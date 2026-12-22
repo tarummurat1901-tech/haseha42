@@ -489,26 +489,39 @@ def websocket_baglanti(ws):
                             istemci.send(paket)
                         except Exception:
                             pass
-            elif veri.get("tip") in ("arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"):
+            elif veri.get("tip") in (
+                "arama_istegi", "arama_kabul", "arama_red", "arama_bitti",
+                "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"
+            ):
                 hedef_kadi = veri.get("hedef_kadi", "")
                 oda = veri.get("oda_kodu", "")
                 paket = json.dumps(veri)
+                hedef_cevrimici = False
+
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
-                    if istemci != ws:
-                        try:
-                            istemci.send(paket)
-                        except Exception:
-                            pass
+                    if istemci == ws:
+                        continue
+
+                    if oda and istemci_odasi != oda:
+                        continue
+
+                    try:
+                        istemci.send(paket)
+                        hedef_cevrimici = True
+                    except Exception:
+                        bagli_istemciler.pop(istemci, None)
+
                 if veri.get("tip") == "arama_istegi":
                     arayan_kadi = veri.get("arayan_kadi", "")
                     arayan_etiket = veri.get("arayan_etiket", arayan_kadi)
                     tur = veri.get("tur", "goruntulu")
                     cagri_id = veri.get("cagri_id", "")
-                    push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
+                    if not hedef_cevrimici:
+                        push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
-    finally:
-        bagli_istemciler.pop(ws, None)
+        finally:
+            bagli_istemciler.pop(ws, None)
 
 @app.route('/.well-known/assetlinks.json')
 def assetlinks():
