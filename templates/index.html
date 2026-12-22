@@ -303,12 +303,17 @@ window.addEventListener("load", () => {
 
     };
     history.replaceState({}, "", "/");
-    setTimeout(() => {
-      if (aktifKul) {
+    let deneme = 0;
+    const aramaBekle = setInterval(() => {
+      deneme++;
+      if (typeof aktifKul !== "undefined" && aktifKul && typeof ws !== "undefined" && ws && ws.readyState === 1) {
+        clearInterval(aramaBekle);
         bekleyenArama = aramaVeri;
         aramayiCevapla();
+      } else if (deneme > 40) {
+        clearInterval(aramaBekle);
       }
-    }, 1200);
+    }, 250);
   }
 });
 
