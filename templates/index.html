@@ -1260,28 +1260,43 @@ let zilZamanlayici = null;
 const peerMap = {};
 const rtcAyar = { iceServers: [{ urls: "stun:" + "stun.l.google." + "com:19302" }] };
 
-function telefonZiliCal() {
-  try {
-    sesMotorunuUyandir();
-    if (navigator.vibrate) navigator.vibrate([500, 200, 500, 1200]);
-    if (!ortakAudioCtx) return;
-    const simdi = ortakAudioCtx.currentTime;
-    [0, 0.55].forEach((gecikme) => {
-      [440, 480].forEach((frekans) => {
-        const osc = ortakAudioCtx.createOscillator();
-        const gain = ortakAudioCtx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(frekans, simdi + gecikme);
-        gain.gain.setValueAtTime(0.35, simdi + gecikme);
-        gain.gain.exponentialRampToValueAtTime(0.001, simdi + gecikme + 0.42);
-        osc.connect(gain);
-        gain.connect(ortakAudioCtx.destination);
-        osc.start(simdi + gecikme);
-        osc.stop(simdi + gecikme + 0.43);
+  function telefonZiliCal() {
+    try {
+      sesMotorunuUyandir();
+      if (navigator.vibrate) navigator.vibrate([600, 250, 600, 1200]);
+      if ("mediaSession" in navigator) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: "Gelen Arama",
+          artist: "HaSeHa Mesaj"
+        });
+        navigator.mediaSession.setActionHandler("play", () => aramayiCevapla());
+        navigator.mediaSession.setActionHandler("pause", () => aramayiReddet());
+      }
+      if (!ortakAudioCtx) return;
+      if (ortakAudioCtx.state === "suspended") ortakAudioCtx.resume();
+      const simdi = ortakAudioCtx.currentTime;
+      // Klasik telefon zil sesi harmoniği (çift tonlu melodi)
+      const notalar = [
+        { f1: 523.25, f2: 659.25, t: 0.0, d: 0.18 },
+        { f1: 659.25, f2: 783.99, t: 0.2, d: 0.18 },
+        { f1: 783.99, f2: 1046.5, t: 0.4, d: 0.35 }
+      ];
+      notalar.forEach((n) => {
+        [n.f1, n.f2].forEach((frekans) => {
+          const osc = ortakAudioCtx.createOscillator();
+          const gain = ortakAudioCtx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(frekans, simdi + n.t);
+          gain.gain.setValueAtTime(0.45, simdi + n.t);
+          gain.gain.exponentialRampToValueAtTime(0.001, simdi + n.t + n.d);
+          osc.connect(gain);
+          gain.connect(ortakAudioCtx.destination);
+          osc.start(simdi + n.t);
+          osc.stop(simdi + n.t + n.d + 0.02);
+        });
       });
-    });
-  } catch (e) {}
-}
+    } catch (e) {}
+  }
 
 function zilSesiBaslat() {
   zilSesiDurdur();
@@ -1330,7 +1345,7 @@ async function aramaBaslat(tur) {
   }
 }
 
-async function aramayiCevapla() {
+  async function aramayiCevapla() {
   zilSesiDurdur();
   document.getElementById("modal-gelen-arama").classList.add("gizli");
   if (!bekleyenArama) return;
