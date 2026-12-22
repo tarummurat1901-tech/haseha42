@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
       silent: false,
       renotify: true,
       requireInteraction: true,
-      vibrate:,
+      vibrate: [500, 200, 500, 200, 500],
       tag: "haseha-gelen-arama-" + (veri.cagri_id || Date.now()),
       actions: [
         { action: "cevapla", title: "✅ Cevapla" },
@@ -63,7 +63,7 @@ self.addEventListener("notificationclick", (event) => {
 
   if (veri.tip === "gelen_arama") {
     if (event.action === "reddet") return;
-    const aramaUrl = `/?cagri_id=${encodeURIComponent(veri.cagri_id || "")}&arayan_kadi=${encodeURIComponent(veri.arayan_kadi || "")}&arayan_etiket=${encodeURIComponent(veri.arayan_etiket || "")}&tur=${encodeURIComponent(veri.tur || "goruntulu")}&oda=${encodeURIComponent(veri.oda_kodu || "")}`;
+    const aramaUrl = `/?cagri_id=${encodeURIComponent(veri.cagri_id || "")}&arayan_kadi=${encodeURIComponent(veri.arayan_kadi || "")}&arayan_etiket=${encodeURIComponent(veri.arayan_etiket || "")}&oda_kodu=${encodeURIComponent(veri.oda_kodu || "")}&tur=${encodeURIComponent(veri.tur || "goruntulu")}`;
     event.waitUntil(
       clients.matchAll({ type: "window", includeUncontrolled: true }).then((pencereListesi) => {
         for (const pencere of pencereListesi) {
