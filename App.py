@@ -13,6 +13,15 @@ import base64
 from pywebpush import webpush, WebPushException
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives import serialization
+import firebase_admin
+from firebase_admin import credentials, messaging
+
+try:
+    _fb_json = os.environ.get("FIREBASE_CREDENTIALS", "")
+    if _fb_json and not firebase_admin._apps:
+        firebase_admin.initialize_app(credentials.Certificate(json.loads(_fb_json)))
+except Exception as _fb_err:
+    print("FIREBASE BASLATMA HATASI:", _fb_err)
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "mobil-sohbet-2026"
@@ -52,6 +61,7 @@ def db_baslat():
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (sahip_kadi TEXT, gizlenen_kadi TEXT, PRIMARY KEY (sahip_kadi, gizlenen_kadi))")
     c.execute("CREATE TABLE IF NOT EXISTS push_abonelikler (kadi TEXT PRIMARY KEY, abonelik_json TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS fcm_tokenlar (kadi TEXT PRIMARY KEY, token TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_mesajlar (kadi TEXT, mesaj_id INTEGER, PRIMARY KEY (kadi, mesaj_id))")
     c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS olusturma_ts BIGINT DEFAULT 0")
     c.execute("ALTER TABLE mesajlar ADD COLUMN IF NOT EXISTS durum TEXT DEFAULT 'gonderildi'")
@@ -570,6 +580,50 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
+@app.route("/api/fcm_kaydet", methods=["POST"])
+def fcm_kaydet():
+    d = request.json
+    kadi = d.get("kadi", "").strip().lower()
+    token = d.get("token", "").strip()
+    if kadi and token:
+        conn = db_baglan()
+        c = conn.cursor()
+        c.execute("INSERT INTO fcm_tokenlar (kadi, token) VALUES (%s, %s) ON CONFLICT (kadi) DO UPDATE SET token = EXCLUDED.token", (kadi, token))
+        conn.commit()
+        conn.close()
+    return jsonify({"ok": True})
+
+def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, arayan_kadi):
+    if not firebase_admin._apps or not hedef_kadilar:
+        return
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT kadi, token FROM fcm_tokenlar WHERE LOWER(kadi) = ANY(%s)", ([k.lower() for k in hedef_kadilar],))
+    kayitlar = c.fetchall()
+    conn.close()
+    baslik = f"📹 {arayan_etiket} Goruntulu Ariyor..." if tur == "goruntulu" else f"📞 {arayan_etiket} Ariyor..."
+    for k_alici, tok in kayitlar:
+        try:
+            msg = messaging.Message(
+                data={
+                    "tip": "gelen_arama",
+                    "baslik": baslik,
+                    "metin": "Cevaplamak icin dokunun",
+                    "oda_kodu": str(oda),
+                    "arayan_kadi": str(arayan_kadi),
+                    "arayan_etiket": str(arayan_etiket),
+                    "tur": str(tur),
+                    "cagri_id": str(cagri_id)
+                },
+                android=messaging.AndroidConfig(
+                    priority="high",
+                    ttl=30
+                ),
+                token=tok
+            )
+            messaging.send(msg)
+        except Exception as e:
+            print("FCM UYANDIRMA HATASI:", k_alici, e)
 
 def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi=""):
     conn = db_baglan()
@@ -585,6 +639,9 @@ def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hede
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (arayan_kadi,))
     aboneler = c.fetchall()
     conn.close()
+        fcm_hedefler = [hedef_kadi] if hedef_kadi else ([p for p in oda.replace("ozel_", "", 1).split("_") if p != arayan_kadi] if oda.startswith("ozel_") else [a[0] for a in aboneler])
+    fcm_uyandirma_gonder(fcm_hedefler, arayan_etiket, tur, oda, cagri_id, arayan_kadi)
+
     baslik = f"📹 {arayan_etiket} Goruntulu Ariyor..." if tur == "goruntulu" else f"📞 {arayan_etiket} Ariyor..."
     for kadi_alici, ab_json in aboneler:
         try:
