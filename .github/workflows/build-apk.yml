@@ -25,18 +25,19 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-
       - name: Capacitor Bagimliliklarini Yukle ve Android Ekle
         run: |
           mkdir -p www
           echo "<h1>HaSeHa Mesaj Yukleniyor...</h1>" > www/index.html
           npm install
           npx cap add android
+          cp google-services.json android/app/google-services.json
 
       - name: Kilit Ekrani ve Uyandirma Izinlerini Ekle
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           sed -i 's/<uses-permission android:name="android.permission.INTERNET" \/>/<uses-permission android:name="android.permission.INTERNET" \/>\n    <uses-permission android:name="android.permission.WAKE_LOCK" \/>\n    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" \/>\n    <uses-permission android:name="android.permission.VIBRATE" \/>\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" \/>\n    <uses-permission android:name="android.permission.CAMERA" \/>\n    <uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" \/>/' $MANIFEST
+          sed -i 's/android:name=".MainActivity"/android:name=".MainActivity" android:showWhenLocked="true" android:turnScreenOn="true"/' $MANIFEST
 
       - name: APK Derle
         run: |
