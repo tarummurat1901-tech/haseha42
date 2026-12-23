@@ -529,8 +529,8 @@ def websocket_baglanti(ws):
 
                     push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
-        finally:
-            bagli_istemciler.pop(ws, None)
+    finally:
+        bagli_istemciler.pop(ws, None)
 
 @app.route('/.well-known/assetlinks.json')
 def assetlinks():
