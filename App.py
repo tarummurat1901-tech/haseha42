@@ -617,7 +617,7 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
     baslik = f"📹 {arayan_etiket} Goruntulu Ariyor..." if tur == "goruntulu" else f"📞 {arayan_etiket} Ariyor..."
     for k_alici, tok in kayitlar:
         try:
-                        msg = messaging.Message(
+            msg = messaging.Message(
                 notification=messaging.Notification(
                     title=baslik,
                     body="Cevaplamak icin dokunun"
