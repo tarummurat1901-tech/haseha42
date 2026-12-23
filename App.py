@@ -76,7 +76,7 @@ def db_baslat():
         priv_b64 = base64.urlsafe_b64encode(priv_bytes).rstrip(b"=").decode("ascii")
         pub_b64 = base64.urlsafe_b64encode(pub_bytes).rstrip(b"=").decode("ascii")
         c.execute("INSERT INTO ayarlar (anahtar, deger) VALUES ('vapid_private', %s), ('vapid_public', %s)", (priv_b64, pub_b64))
-    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES ('genel', '📢 Genel Sohbet Odasi', 'genel', '') ON CONFLICT (oda_kodu) DO NOTHING")
+    c.execute("DELETE FROM odalar WHERE oda_kodu = 'genel'")
     conn.commit()
     conn.close()
 
