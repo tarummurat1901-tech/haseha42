@@ -617,7 +617,11 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
     baslik = f"📹 {arayan_etiket} Goruntulu Ariyor..." if tur == "goruntulu" else f"📞 {arayan_etiket} Ariyor..."
     for k_alici, tok in kayitlar:
         try:
-            msg = messaging.Message(
+                        msg = messaging.Message(
+                notification=messaging.Notification(
+                    title=baslik,
+                    body="Cevaplamak icin dokunun"
+                ),
                 data={
                     "tip": "gelen_arama",
                     "baslik": baslik,
@@ -628,9 +632,16 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
                     "tur": str(tur),
                     "cagri_id": str(cagri_id)
                 },
-                                android=messaging.AndroidConfig(
+                android=messaging.AndroidConfig(
                     priority="high",
-                    ttl=timedelta(seconds=30)
+                    ttl=timedelta(seconds=30),
+                    notification=messaging.AndroidNotification(
+                        channel_id="haseha_arama_kanali",
+                        priority="max",
+                        default_sound=True,
+                        default_vibrate_timings=True,
+                        visibility="public"
+                    )
                 ),
                 token=tok
             )
