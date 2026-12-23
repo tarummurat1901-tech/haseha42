@@ -1839,6 +1839,12 @@ async function androidFcmBaslat() {
     });
 
     const fcmAramaAc = (d) => {
+      if (d.tip === "arama_iptal") {
+        try { PushNotifications.removeAllDeliveredNotifications(); } catch (e) {}
+        zilSesiDurdur();
+        document.getElementById("modal-gelen-arama")?.classList.add("gizli");
+        return;
+      }
       if (d.tip !== "gelen_arama" || !d.arayan_kadi) return;
       const oKodu = d.oda_kodu || "";
       const rehberAd = oKodu ? (localStorage.getItem("haseha_rehber_ad_" + oKodu) || d.arayan_etiket || d.arayan_kadi) : (d.arayan_etiket || d.arayan_kadi);
