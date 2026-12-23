@@ -458,18 +458,18 @@ def websocket_baglanti(ws):
             if not ham:
                 break
             veri = json.loads(ham)
-                        if veri.get("tip") == "katil":
-                            oda_kodu = veri.get("oda_kodu")
-                            bagli_istemciler[ws] = oda_kodu
-                            if oda_kodu in aktif_cagrilar:
-                                cagri_bilgi = aktif_cagrilar[oda_kodu]
-                                if (datetime.now().timestamp() - cagri_bilgi.get("_ts", 0)) < 45:
-                                    try:
-                                        ws.send(json.dumps(cagri_bilgi["paket"]))
-                                    except Exception:
-                                        pass
-                                else:
-                                    aktif_cagrilar.pop(oda_kodu, None)
+                    if veri.get("tip") == "katil":
+                        oda_kodu = veri.get("oda_kodu")
+                        bagli_istemciler[ws] = oda_kodu
+                        if oda_kodu in aktif_cagrilar:
+                            cagri_bilgi = aktif_cagrilar[oda_kodu]
+                            if (datetime.now().timestamp() - cagri_bilgi.get("_ts", 0)) < 45:
+                                try:
+                                    ws.send(json.dumps(cagri_bilgi["paket"]))
+                                except Exception:
+                                    pass
+                            else:
+                                aktif_cagrilar.pop(oda_kodu, None)
 
             elif veri.get("tip") == "mesaj":
                 oda = veri["oda_kodu"]
