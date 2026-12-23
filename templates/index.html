@@ -765,6 +765,8 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
       alert("Sunucu kontrolü sırasında bağlantı hatası oluştu.");
     }
   }
+  async function davetLinkGonder() {
+    const metin = `Merhaba ${davetHedefKisi.ad}, güvenli sesli ve görüntülü görüşmek için HaSeHa Mesaj uygulamasını indir: ${window.location.origin}`;
 
     document.getElementById("modal-davet").classList.add("gizli");
     try {
