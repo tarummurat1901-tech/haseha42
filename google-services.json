@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "347836216228",
+    "project_id": "haseha-mesaj",
+    "storage_bucket": "haseha-mesaj.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:347836216228:android:fb8ce06f12633fe92c8731",
+        "android_client_info": {
+          "package_name": "com.haseha.chat"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAQqhqzeJYeYOPOhsOF2-3yBPYmQVp3wBU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
