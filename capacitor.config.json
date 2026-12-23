@@ -3,7 +3,7 @@
   "appName": "HaSeHa Mesaj",
   "webDir": "www",
   "server": {
-        "url": "https://onrender.com",
+  "url": "https://haseha42-1.onrender.com",
     "cleartext": true
   },
   "plugins": {
