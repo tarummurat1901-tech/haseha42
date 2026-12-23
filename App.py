@@ -639,7 +639,7 @@ def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hede
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (arayan_kadi,))
     aboneler = c.fetchall()
     conn.close()
-        fcm_hedefler = [hedef_kadi] if hedef_kadi else ([p for p in oda.replace("ozel_", "", 1).split("_") if p != arayan_kadi] if oda.startswith("ozel_") else [a[0] for a in aboneler])
+    fcm_hedefler = [hedef_kadi] if hedef_kadi else ([p for p in oda.replace("ozel_", "", 1).split("_") if p != arayan_kadi] if oda.startswith("ozel_") else [a[0] for a in aboneler])
     fcm_uyandirma_gonder(fcm_hedefler, arayan_etiket, tur, oda, cagri_id, arayan_kadi)
 
     baslik = f"📹 {arayan_etiket} Goruntulu Ariyor..." if tur == "goruntulu" else f"📞 {arayan_etiket} Ariyor..."
