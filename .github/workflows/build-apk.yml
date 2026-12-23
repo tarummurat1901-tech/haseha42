@@ -32,7 +32,7 @@ jobs:
           npm install
           npx cap add android
           cp google-services.json android/app/google-services.json
-
+          find android/app/src/main/res -name "ic_launcher*.png" -exec cp static/ikon.png {} \;
       - name: Kilit Ekrani ve Uyandirma Izinlerini Ekle
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
