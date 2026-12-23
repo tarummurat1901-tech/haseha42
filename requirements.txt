@@ -3,3 +3,4 @@ flask-sock
 gunicorn
 psycopg2-binary
 pywebpush
+firebase-admin
