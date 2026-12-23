@@ -524,6 +524,9 @@ def websocket_baglanti(ws):
                     aktif_cagrilar[oda] = {"paket": veri, "_ts": datetime.now().timestamp()}
                 elif tip in ("arama_kabul", "arama_red", "arama_bitti") and oda:
                     aktif_cagrilar.pop(oda, None)
+                    if tip in ("arama_red", "arama_bitti") and oda.startswith("ozel_"):
+                        hedefler = [hedef_kadi] if hedef_kadi else [p for p in oda.replace("ozel_", "", 1).split("_") if p != veri.get("gonderen_kadi", "")]
+                        threading.Thread(target=fcm_iptal_gonder, args=(hedefler, str(oda)), daemon=True).start()
 
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci == ws:
@@ -637,6 +640,7 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
                     ttl=timedelta(seconds=30),
                     notification=messaging.AndroidNotification(
                         channel_id="haseha_arama_kanali",
+                        tag=str(oda),
                         priority="max",
                         default_sound=True,
                         default_vibrate_timings=True,
@@ -645,9 +649,24 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
                 ),
                 token=tok
             )
+def fcm_iptal_gonder(hedef_kadilar, oda):
+    if not firebase_admin._apps or not hedef_kadilar:
+        return
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT kadi, token FROM fcm_tokenlar WHERE LOWER(kadi) = ANY(%s)", ([k.lower() for k in hedef_kadilar if k],))
+    kayitlar = c.fetchall()
+    conn.close()
+    for k_alici, tok in kayitlar:
+        try:
+            msg = messaging.Message(
+                data={"tip": "arama_iptal", "oda_kodu": str(oda)},
+                android=messaging.AndroidConfig(priority="high", ttl=timedelta(seconds=10)),
+                token=tok
+            )
             messaging.send(msg)
-        except Exception as e:
-            print("FCM UYANDIRMA HATASI:", k_alici, e)
+        except Exception:
+            pass
 
 def push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi=""):
     conn = db_baglan()
