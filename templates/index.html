@@ -426,20 +426,27 @@ async function kayitOl() {
 }
 
 async function girisYap() {
-  const res = await fetch("/api/giris", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-      kullanici_adi: document.getElementById("g-kadi").value,
-      sifre: document.getElementById("g-sifre").value
-    })
-  });
-  const d = await res.json();
-  if (!d.ok) return alert(d.mesaj);
-  aktifKul = d.kullanici;
-  if (document.getElementById("g-hatirla").checked) {
-    localStorage.setItem("hatirlanan_kul", JSON.stringify(aktifKul));
+  try {
+    const kadiVal = (document.getElementById("g-kadi").value || "").trim().toLowerCase();
+    const sifreVal = (document.getElementById("g-sifre").value || "").trim();
+    const res = await fetch("/api/giris", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        kullanici_adi: kadiVal,
+        sifre: sifreVal
+      })
+    });
+    const d = await res.json();
+    if (!d.ok) return alert(d.mesaj);
+    aktifKul = d.kullanici;
+    if (document.getElementById("g-hatirla").checked) {
+      localStorage.setItem("hatirlanan_kul", JSON.stringify(aktifKul));
+    }
+    anaEkraniAc();
+  } catch (err) {
+    alert("Baglanti hatasi: " + err.message);
   }
-  anaEkraniAc();
 }
 
 async function sifreYenile() {
