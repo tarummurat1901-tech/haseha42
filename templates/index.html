@@ -677,6 +677,8 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
           listeAlani.innerHTML += `<div class="oge" onclick="odayaGir('${g.oda_kodu}', '${g.ad}', false)"><span>${g.tur === 'goruntulu' ? '📹' : '📞'} <b>${g.ad}</b><br><small style="color:#667781;">${g.tarih || ''}</small></span><span style="color:#00a8e8; font-weight:bold;">Ara ›</span></div>`;
         });
       }
+     }
+     }
   function rehberIsmiGetir(odaKodu, varsayilanAd) {
     const kayitli = localStorage.getItem("haseha_rehber_ad_" + odaKodu);
     return (kayitli && kayitli.trim()) ? kayitli.trim() : varsayilanAd;
@@ -1873,7 +1875,6 @@ function fcmTokenSunucuyaGonder() {
 window.addEventListener("load", () => {
   setTimeout(androidFcmBaslat, 1500);
 });
-}
   
 </script>
 </body>
