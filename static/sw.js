@@ -61,16 +61,17 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const veri = event.notification.data || {};
 
-  if (veri.tip === "gelen_arama") {
-    if (event.action === "reddet") return;
-    const aramaUrl = `/?cagri_id=${encodeURIComponent(veri.cagri_id || "")}&arayan_kadi=${encodeURIComponent(veri.arayan_kadi || "")}&arayan_etiket=${encodeURIComponent(veri.arayan_etiket || "")}&oda_kodu=${encodeURIComponent(veri.oda_kodu || "")}&tur=${encodeURIComponent(veri.tur || "goruntulu")}`;
+    if (veri.tip === "gelen_arama") {
+    const eylem = event.action || "";
+    const aramaUrl = `/?cagri_id=${encodeURIComponent(veri.cagri_id || "")}&arayan_kadi=${encodeURIComponent(veri.arayan_kadi || "")}&arayan_etiket=${encodeURIComponent(veri.arayan_etiket || "")}&oda_kodu=${encodeURIComponent(veri.oda_kodu || "")}&tur=${encodeURIComponent(veri.tur || "goruntulu")}&eylem=${encodeURIComponent(eylem)}`;
     event.waitUntil(
       clients.matchAll({ type: "window", includeUncontrolled: true }).then((pencereListesi) => {
         for (const pencere of pencereListesi) {
           if ("focus" in pencere) {
-            pencere.focus();
+            if (eylem !== "reddet") pencere.focus();
             pencere.postMessage({
               tip: "gelen_arama_bildirimi",
+              eylem: eylem,
               cagri_id: veri.cagri_id,
               arayan_kadi: veri.arayan_kadi,
               arayan_etiket: veri.arayan_etiket,
@@ -80,6 +81,7 @@ self.addEventListener("notificationclick", (event) => {
             return;
           }
         }
+        if (eylem === "reddet") return;
         if (clients.openWindow) {
           return clients.openWindow(aramaUrl);
         }
