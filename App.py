@@ -707,6 +707,41 @@ def push_test():
         return jsonify({"mesaj": "BASARILI: Google Push sunucusuna bildirim iletildi!"})
     except Exception as e:
         return jsonify({"mesaj": f"SUNUCU HATASI: {e}"})
+@app.route("/api/rehber_kontrol", methods=["POST"])
+def rehber_kontrol():
+    veri = request.json or {}
+    isteyen = veri.get("isteyen_kadi", "").strip().lower()
+    ham_tel = veri.get("telefon", "")
+    rakamlar = "".join(ch for ch in str(ham_tel) if ch.isdigit())
+    if len(rakamlar) < 10:
+        return jsonify({"bulundu": False})
+    son10 = rakamlar[-10:]
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE telefon IS NOT NULL AND telefon != ''")
+    satirlar = c.fetchall()
+    hedef = None
+    for s in satirlar:
+        k_rakam = "".join(ch for ch in str(s[3] or "") if ch.isdigit())
+        if len(k_rakam) >= 10 and k_rakam[-10:] == son10:
+            hedef = s
+            break
+    if not hedef:
+        conn.close()
+        return jsonify({"bulundu": False})
+    hedef_kadi = hedef[0].strip().lower()
+    etiket = f"{hedef[2]} {hedef[1]}".strip() if hedef[2] else (hedef[1] or hedef_kadi)
+    sirali = sorted([isteyen, hedef_kadi])
+    oda_kodu = f"ozel_{sirali[0]}_{sirali[1]}"
+    c.execute("INSERT INTO odalar (oda_kodu, oda_adi, tur, gizli_sifre) VALUES (%s, %s, 'ozel', '') ON CONFLICT (oda_kodu) DO NOTHING", (oda_kodu, etiket))
+    conn.commit()
+    conn.close()
+    return jsonify({
+        "bulundu": True,
+        "kadi": hedef_kadi,
+        "etiket": etiket,
+        "oda_kodu": oda_kodu
+    })
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
