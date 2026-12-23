@@ -1458,8 +1458,7 @@ function peerOlustur(karsiKadi, karsiEtiket) {
 
 async function webrtcSinyalGeldi(m) {
   if (!aktifKul) return;
-  if (m.hedef_kadi && m.hedef_kadi !== aktifKul.kadi) return;
-
+  if (m.hedef_kadi && m.hedef_kadi.toLowerCase() !== aktifKul.kadi.toLowerCase()) return;
   if (m.tip === "arama_istegi") {
     if (m.arayan_kadi === aktifKul.kadi) return;
     if (m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.includes(aktifKul.kadi)) return;
@@ -1473,10 +1472,8 @@ async function webrtcSinyalGeldi(m) {
     document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
     const pc = peerOlustur(m.kabul_eden_kadi, m.kabul_eden_etiket);
     const teklif = await pc.createOffer();
-    await pc.setLocalDescription(teklif);
-    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-    ws.send(JSON.stringify({
-      tip: "webrtc_teklif", cagri_id: aktifAramaId, tur: aktifAramaTur,
+        ws.send(JSON.stringify({
+      tip: "webrtc_teklif", oda_kodu: aktifOda, cagri_id: aktifAramaId, tur: aktifAramaTur,
       gonderen_kadi: aktifKul.kadi, gonderen_etiket: etiket,
       hedef_kadi: m.kabul_eden_kadi, sdp: teklif
     }));
