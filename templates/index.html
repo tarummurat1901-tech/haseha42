@@ -1586,16 +1586,6 @@ async function androidFcmBaslat() {
     const PushNotifications = window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
     if (!PushNotifications) return;
 
-    await PushNotifications.createChannel({
-      id: "gelen_arama_kanali",
-      name: "Gelen Aramalar",
-      description: "Sesli ve Goruntulu Arama Bildirimleri",
-      importance: 5,
-      visibility: 1,
-      sound: "default",
-      vibration: true
-    });
-
     let perm = await PushNotifications.checkPermissions();
     if (perm.receive !== "granted") {
       perm = await PushNotifications.requestPermissions();
@@ -1607,18 +1597,44 @@ async function androidFcmBaslat() {
       fcmTokenSunucuyaGonder();
     });
 
+    const fcmAramaAc = (d, otomatikCevap) => {
+      if (d.tip !== "gelen_arama" || !d.arayan_kadi) return;
+      const sinyal = {
+        tip: "arama_istegi",
+        cagri_id: d.cagri_id || "",
+        arayan_kadi: d.arayan_kadi,
+        arayan_etiket: d.arayan_etiket || d.arayan_kadi,
+        tur: d.tur || "goruntulu",
+        oda_kodu: d.oda_kodu || ""
+      };
+      let deneme = 0;
+      const bekle = setInterval(() => {
+        deneme++;
+        if (typeof aktifKul !== "undefined" && aktifKul && typeof ws !== "undefined" && ws && ws.readyState === 1) {
+          clearInterval(bekle);
+          if (sinyal.oda_kodu) {
+            ws.send(JSON.stringify({ tip: "katil", oda_kodu: sinyal.oda_kodu }));
+          }
+          bekleyenArama = sinyal;
+          if (otomatikCevap && typeof aramayiCevapla === "function") {
+            setTimeout(() => aramayiCevapla(), 300);
+          } else if (typeof webrtcSinyalGeldi === "function") {
+            webrtcSinyalGeldi(sinyal);
+          }
+        } else if (deneme > 40) {
+          clearInterval(bekle);
+        }
+      }, 250);
+    };
+
     PushNotifications.addListener("pushNotificationReceived", (notification) => {
       const d = notification.data || {};
-      if (d.tip === "gelen_arama" && typeof gelenAramaGoster === "function") {
-        gelenAramaGoster(d);
-      }
+      fcmAramaAc(d, false);
     });
 
     PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
       const d = (action.notification && action.notification.data) || {};
-      if (d.tip === "gelen_arama" && typeof gelenAramaGoster === "function") {
-        gelenAramaGoster(d);
-      }
+      fcmAramaAc(d, true);
     });
 
     await PushNotifications.register();
