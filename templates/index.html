@@ -1851,22 +1851,6 @@ async function androidFcmBaslat() {
       fcmAramaAc(d);
     });
 
-        } else if (deneme > 40) {
-          clearInterval(bekle);
-        }
-      }, 250);
-    };
-
-    PushNotifications.addListener("pushNotificationReceived", (notification) => {
-      const d = notification.data || {};
-      fcmAramaAc(d, false);
-    });
-
-    PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
-      const d = (action.notification && action.notification.data) || {};
-      fcmAramaAc(d, true);
-    });
-
     await PushNotifications.register();
     setInterval(fcmTokenSunucuyaGonder, 15000);
   } catch (e) {
