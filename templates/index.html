@@ -284,23 +284,37 @@ if ("serviceWorker" in navigator) {
     if (!event.data) return;
     if (event.data.tip === "bildirim_tiklandi" && event.data.oda_kodu) {
       odayaGir(event.data.oda_kodu, event.data.oda_adi || "Sohbet", false);
-    } else if (event.data.tip === "gelen_arama_bildirimi" && event.data.arayan_kadi) {
-      bekleyenArama = event.data;
-      aramayiCevapla();
-    }
+          } else if (event.data.tip === "gelen_arama_bildirimi" && event.data.arayan_kadi) {
+        bekleyenArama = event.data;
+        if (event.data.eylem === "reddet") {
+          if (typeof aramayiReddet === "function") aramayiReddet();
+        } else if (event.data.eylem === "cevapla") {
+          aramayiCevapla();
+        } else {
+          webrtcSinyalGeldi({
+            tip: "arama_istegi",
+            cagri_id: event.data.cagri_id,
+            arayan_kadi: event.data.arayan_kadi,
+            arayan_etiket: event.data.arayan_etiket,
+            tur: event.data.tur || "goruntulu",
+            oda_kodu: event.data.oda_kodu
+          });
+        }
+      }
+
   });
 }
 
 window.addEventListener("load", () => {
   const p = new URLSearchParams(location.search);
-  if (p.get("cagri_id") && p.get("arayan_kadi")) {
+    if (p.get("cagri_id") && p.get("arayan_kadi")) {
+    const eylem = p.get("eylem") || "";
     const aramaVeri = {
       cagri_id: p.get("cagri_id"),
       arayan_kadi: p.get("arayan_kadi"),
       arayan_etiket: p.get("arayan_etiket") || p.get("arayan_kadi"),
       tur: p.get("tur") || "goruntulu",
       oda_kodu: p.get("oda_kodu") || p.get("oda") || ""
-
     };
     history.replaceState({}, "", "/");
     let deneme = 0;
@@ -309,7 +323,21 @@ window.addEventListener("load", () => {
       if (typeof aktifKul !== "undefined" && aktifKul && typeof ws !== "undefined" && ws && ws.readyState === 1) {
         clearInterval(aramaBekle);
         bekleyenArama = aramaVeri;
-        aramayiCevapla();
+        if (aramaVeri.oda_kodu) {
+          ws.send(JSON.stringify({ tip: "katil", oda_kodu: aramaVeri.oda_kodu }));
+        }
+        if (eylem === "cevapla") {
+          setTimeout(() => aramayiCevapla(), 300);
+        } else {
+          webrtcSinyalGeldi({
+            tip: "arama_istegi",
+            cagri_id: aramaVeri.cagri_id,
+            arayan_kadi: aramaVeri.arayan_kadi,
+            arayan_etiket: aramaVeri.arayan_etiket,
+            tur: aramaVeri.tur,
+            oda_kodu: aramaVeri.oda_kodu
+          });
+        }
       } else if (deneme > 40) {
         clearInterval(aramaBekle);
       }
