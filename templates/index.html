@@ -1859,7 +1859,7 @@ async function androidFcmBaslat() {
     console.log("FCM baslatma hatasi:", e);
   }
 }
-}
+  
 function fcmTokenSunucuyaGonder() {
   const token = localStorage.getItem("haseha_fcm_token");
   const kadi = (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) ? aktifKul.kadi : "";
