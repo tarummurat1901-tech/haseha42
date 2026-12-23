@@ -1548,6 +1548,69 @@ function gorusmeyiBitir(bildir = true) {
   document.getElementById("modal-aktif-gorusme").classList.add("gizli");
   document.querySelectorAll("[id^='vid-kutu-'], [id^='ses-kutu-']").forEach(el => el.remove());
 }
+async function androidFcmBaslat() {
+  try {
+    if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return;
+    const PushNotifications = window.Capacitor.Plugins && window.Capacitor.Plugins.PushNotifications;
+    if (!PushNotifications) return;
+
+    await PushNotifications.createChannel({
+      id: "gelen_arama_kanali",
+      name: "Gelen Aramalar",
+      description: "Sesli ve Goruntulu Arama Bildirimleri",
+      importance: 5,
+      visibility: 1,
+      sound: "default",
+      vibration: true
+    });
+
+    let perm = await PushNotifications.checkPermissions();
+    if (perm.receive !== "granted") {
+      perm = await PushNotifications.requestPermissions();
+    }
+    if (perm.receive !== "granted") return;
+
+    PushNotifications.addListener("registration", (token) => {
+      localStorage.setItem("haseha_fcm_token", token.value);
+      fcmTokenSunucuyaGonder();
+    });
+
+    PushNotifications.addListener("pushNotificationReceived", (notification) => {
+      const d = notification.data || {};
+      if (d.tip === "gelen_arama" && typeof gelenAramaGoster === "function") {
+        gelenAramaGoster(d);
+      }
+    });
+
+    PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
+      const d = (action.notification && action.notification.data) || {};
+      if (d.tip === "gelen_arama" && typeof gelenAramaGoster === "function") {
+        gelenAramaGoster(d);
+      }
+    });
+
+    await PushNotifications.register();
+    setInterval(fcmTokenSunucuyaGonder, 15000);
+  } catch (e) {
+    console.log("FCM baslatma hatasi:", e);
+  }
+}
+
+function fcmTokenSunucuyaGonder() {
+  const token = localStorage.getItem("haseha_fcm_token");
+  const kadi = (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) ? aktifKul.kadi : "";
+  if (token && kadi) {
+    fetch("/api/fcm_kaydet", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kadi: kadi, token: token })
+    }).catch(() => {});
+  }
+}
+
+window.addEventListener("load", () => {
+  setTimeout(androidFcmBaslat, 1500);
+});
 
 </script>
 </body>
