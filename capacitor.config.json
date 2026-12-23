@@ -2,10 +2,18 @@
   "appId": "com.haseha.chat",
   "appName": "HaSeHa Mesaj",
   "webDir": "www",
-  "server": {
-  "url": "https://haseha42-1.onrender.com",
-    "cleartext": true
+    "server": {
+    "url": "https://haseha42-1.onrender.com",
+    "cleartext": true,
+    "allowNavigation": [
+      "https://haseha42-1.onrender.com",
+      "*.onrender.com"
+    ]
   },
+  "android": {
+    "allowMixedContent": true
+  },
+
   "plugins": {
     "PushNotifications": {
       "presentationOptions": ["badge", "sound", "alert"]
