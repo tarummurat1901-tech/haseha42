@@ -77,21 +77,85 @@
   </div>
 </div>
 
-<div id="ana-ekran" class="gizli" style="display:flex; flex-direction:column; height:100dvh;">
-  <div class="ust-bar">
-    <span id="ust-kimlik">Sohbetler</span>
-    <div>
-      <button onclick="odaModalAc()">+ Oda/Gizli</button>
-      <button onclick="ayarModalAc()">⚙️</button>
-      <button onclick="cikisYap()">Cikis</button>
+  <style>
+    .bip-ust { background:#ffffff; color:#111b21; padding:12px 16px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #f0f2f5; }
+    .bip-logo { font-size:22px; font-weight:800; color:#00a8e8; letter-spacing:-0.5px; }
+    .bip-filtre-bar { background:#ffffff; padding:8px 14px 10px 14px; display:flex; gap:8px; border-bottom:1px solid #f0f2f5; }
+    .bip-chip { padding:6px 14px; border-radius:20px; font-size:13px; font-weight:600; background:#f0f2f5; color:#54656f; cursor:pointer; border:none; transition:0.15s; }
+    .bip-chip.aktif { background:#00a8e8; color:#ffffff; }
+    .bip-fab { position:fixed; right:18px; bottom:76px; width:54px; height:54px; border-radius:50%; background:#00a8e8; color:#ffffff; font-size:28px; font-weight:bold; display:flex; align-items:center; justify-content:center; box-shadow:0 4px 12px rgba(0,168,232,0.4); border:none; cursor:pointer; z-index:40; }
+    .bip-alt-menu { background:#ffffff; border-top:1px solid #e9edef; display:flex; justify-content:space-around; padding:6px 0 8px 0; }
+    .bip-alt-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; font-weight:600; color:#667781; cursor:pointer; padding:4px 0; }
+    .bip-alt-item.aktif { color:#00a8e8; }
+    .bip-alt-ikon { font-size:20px; line-height:1.1; }
+  </style>
+
+  <div id="ana-ekran" class="gizli" style="display:flex; flex-direction:column; height:100dvh; background:#ffffff;">
+    <div class="bip-ust">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span class="bip-logo">HaSeHa</span>
+        <span id="ust-kimlik" style="font-size:12px; color:#667781; font-weight:500;"></span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <button onclick="sohbetAraToggle()" style="width:36px; height:36px; border-radius:50%; background:#f0f2f5; color:#111b21; padding:0; margin:0; font-size:16px;" title="Ara">🔍</button>
+      </div>
+    </div>
+
+    <div id="bip-arama-kutusu" class="gizli" style="background:#ffffff; padding:6px 14px; border-bottom:1px solid #f0f2f5;">
+      <input type="text" id="sohbet-filtre-input" oninput="listeFiltrele()" placeholder="Sohbet veya kisi ara..." style="margin:0; padding:8px 14px; border-radius:20px; background:#f0f2f5; border:none; font-size:14px;">
+    </div>
+
+    <div id="bip-ust-sekmeler" class="bip-filtre-bar">
+      <button id="tab-odalar" class="bip-chip aktif" onclick="sekmeSec('odalar')">Tümü</button>
+      <button id="tab-okunmamis" class="bip-chip" onclick="sekmeSec('okunmamis')">Okunmamış</button>
+      <button id="tab-gruplar" class="bip-chip" onclick="sekmeSec('gruplar')">Gruplar</button>
+    </div>
+
+    <div id="liste-alani" style="flex:1; overflow-y:auto; background:#ffffff; padding-bottom:75px;"></div>
+
+    <div id="daha-fazla-alani" class="gizli" style="flex:1; overflow-y:auto; background:#f7f8fa; padding:16px;">
+      <div style="background:#ffffff; border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,0.06);">
+        <div style="font-size:12px; color:#667781; margin-bottom:4px;">Aktif Hesap</div>
+        <div id="df-hesap-adi" style="font-size:16px; font-weight:700; color:#111b21;"></div>
+      </div>
+      <button onclick="ayarModalAc()" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 16px; border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:space-between;">
+        <span>⚙️ Ayarlar (Profil & E-Posta)</span><span style="color:#8696a0;">›</span>
+      </button>
+      <button onclick="odaModalAc()" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 16px; border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:space-between;">
+        <span>👥 Yeni Grup / Gizli Oda Oluştur</span><span style="color:#8696a0;">›</span>
+      </button>
+      <button onclick="cikisYap()" style="background:#fff5f5; color:#d32f2f; text-align:left; padding:14px 16px; border-radius:12px; margin-top:16px; border:1px solid #ffcdd2; display:flex; align-items:center; justify-content:space-between;">
+        <span>🚪 Çıkış Yap</span><span>›</span>
+      </button>
+    </div>
+
+    <button id="bip-yeni-sohbet-btn" class="bip-fab" onclick="rehberdenYeniSohbetAc()" title="Rehberden Yeni Sohbet">+</button>
+
+    <div class="bip-alt-menu">
+      <div id="alt-aramalar" class="bip-alt-item" onclick="altMenuSec('aramalar')">
+        <span class="bip-alt-ikon">📞</span>
+        <span>Aramalar</span>
+      </div>
+      <div id="alt-sohbetler" class="bip-alt-item aktif" onclick="altMenuSec('sohbetler')">
+        <span class="bip-alt-ikon">💬</span>
+        <span>Sohbetler</span>
+      </div>
+      <div id="alt-dahafazla" class="bip-alt-item" onclick="altMenuSec('dahafazla')">
+        <span class="bip-alt-ikon">☰</span>
+        <span>Daha Fazla</span>
+      </div>
     </div>
   </div>
-  <div class="sekme-bar">
-    <div id="tab-odalar" class="sekme aktif" onclick="sekmeSec('odalar')">Odalar & Gruplar</div>
-    <div id="tab-kisiler" class="sekme" onclick="sekmeSec('kisiler')">Kisiler & Rehber</div>
+
+  <div id="modal-davet" class="model gizli" onclick="if(event.target===this) this.classList.add('gizli')">
+    <div class="kart" style="width:100%; max-width:350px; text-align:center;">
+      <h3 id="davet-kisi-baslik" style="margin-top:0; color:#111b21;">Kişide Uygulama Yüklü Değil</h3>
+      <p id="davet-kisi-alt" style="font-size:13px; color:#54656f; margin-bottom:16px;"></p>
+      <button onclick="davetLinkGonder()" style="background:#00a8e8; margin-bottom:10px;">🔗 Uygulama Bağlantısını Gönder</button>
+      <button onclick="davetApkGonder()" style="background:#00a884; margin-bottom:10px;">📦 Telefondaki APK Dosyasını Gönder</button>
+      <button class="ikincil" onclick="document.getElementById('modal-davet').classList.add('gizli')">Vazgeç</button>
+    </div>
   </div>
-  <div id="liste-alani"></div>
-</div>
 
 <div id="sohbet-alani" class="gizli">
   <div class="ust-bar">
@@ -552,34 +616,174 @@ async function anaEkraniAc(geriGeldi = false) {
 
 let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
 
-function sekmeSec(tur, geriGeldi = false) {
-  if (tur === "kisiler" && !geriGeldi) history.pushState({sayfa: "kisiler"}, "");
-  document.getElementById("tab-odalar").classList.toggle("aktif", tur === "odalar");
-  document.getElementById("tab-kisiler").classList.toggle("aktif", tur === "kisiler");
-  const alan = document.getElementById("liste-alani");
-  alan.innerHTML = "";
-  if (tur === "odalar") {
-    tumVeri.odalar.forEach(o => {
-      const kilit = o.kilitli ? "🔒 " : "";
-      alan.innerHTML += `<div class="oge" onclick="odayaGir('${o.oda_kodu}', '${o.oda_adi}', ${o.kilitli})"><span>${kilit}${o.oda_adi}</span><span>›</span></div>`;
-    });
-  } else {
-    alan.innerHTML += `
-      <div class="rehber-kutu">
-        <input type="file" id="vcf-dosya" accept=".vcf,text/vcard,text/x-vcard" class="gizli" onchange="vcfRehberYukle(this)">
-        <div style="display:flex; gap:6px; margin-bottom:8px;">
-          <button onclick="rehberAktarBaslat()" style="margin:0; background:#075e54; font-size:13px;">📲 Rehberden Kisi Ekle (.vcf / Rehber)</button>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <input type="text" id="kisi-ara" oninput="kisileriFiltrele(this.value)" placeholder="Isim veya numara ara (05xx...)" style="margin:0;">
-          <button onclick="numaraSorgula(document.getElementById('kisi-ara').value)" style="width:auto; margin:0; padding:0 14px; background:#128c7e;">Bul / Davet</button>
-        </div>
-        <div style="font-size:11px; color:#555; margin-top:6px;">* Telefon Rehberi > Ayarlar > Disa Aktar (.vcf) dosyasini secerek tum rehberinizi aktarabilirsiniz.</div>
-      </div>
-      <div id="kayitli-kisi-listesi"></div>`;
-    kisileriFiltrele("");
+  let aktifUstFiltre = "odalar";
+  let aktifAltSekme = "sohbetler";
+  let davetHedefKisi = { ad: "", tel: "" };
+
+  function sohbetAraToggle() {
+    const kutu = document.getElementById("bip-arama-kutusu");
+    if (!kutu) return;
+    kutu.classList.toggle("gizli");
+    if (!kutu.classList.contains("gizli")) {
+      document.getElementById("sohbet-filtre-input").focus();
+    } else {
+      document.getElementById("sohbet-filtre-input").value = "";
+      listeFiltrele();
+    }
   }
-}
+
+  function listeFiltrele() {
+    const q = (document.getElementById("sohbet-filtre-input")?.value || "").toLowerCase().trim();
+    document.querySelectorAll("#liste-alani .oge").forEach(el => {
+      el.style.display = el.textContent.toLowerCase().includes(q) ? "flex" : "none";
+    });
+  }
+
+  function altMenuSec(secim) {
+    aktifAltSekme = secim;
+    ["aramalar", "sohbetler", "dahafazla"].forEach(k => {
+      const el = document.getElementById("alt-" + k);
+      if (el) el.classList.toggle("aktif", k === secim);
+    });
+    const ustSekmeler = document.getElementById("bip-ust-sekmeler");
+    const listeAlani = document.getElementById("liste-alani");
+    const dahaFazlaAlani = document.getElementById("daha-fazla-alani");
+    const fabBtn = document.getElementById("bip-yeni-sohbet-btn");
+
+    if (secim === "dahafazla") {
+      if (ustSekmeler) ustSekmeler.classList.add("gizli");
+      if (listeAlani) listeAlani.classList.add("gizli");
+      if (fabBtn) fabBtn.classList.add("gizli");
+      if (dahaFazlaAlani) dahaFazlaAlani.classList.remove("gizli");
+      const dfAd = document.getElementById("df-hesap-adi");
+      if (dfAd && typeof aktifKul !== "undefined" && aktifKul) {
+        dfAd.textContent = aktifKul.etiket || aktifKul.kadi;
+      }
+      return;
+    }
+
+    if (dahaFazlaAlani) dahaFazlaAlani.classList.add("gizli");
+    if (listeAlani) listeAlani.classList.remove("gizli");
+    if (fabBtn) fabBtn.classList.remove("gizli");
+
+    if (secim === "aramalar") {
+      if (ustSekmeler) ustSekmeler.classList.add("gizli");
+      const gecmis = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
+      listeAlani.innerHTML = "";
+      if (gecmis.length === 0) {
+        listeAlani.innerHTML = `<div style="text-align:center; color:#8696a0; padding:48px 20px; font-size:14px;">Henüz sesli veya görüntülü arama kaydı yok.<br><br>Sağ alttaki <b>+</b> butonuna basıp rehberden kişiyi seçerek hemen başlayabilirsiniz.</div>`;
+      } else {
+        gecmis.forEach(g => {
+          listeAlani.innerHTML += `<div class="oge" onclick="odayaGir('${g.oda_kodu}', '${g.ad}', false)"><span>${g.tur === 'goruntulu' ? '📹' : '📞'} <b>${g.ad}</b><br><small style="color:#667781;">${g.tarih || ''}</small></span><span style="color:#00a8e8; font-weight:bold;">Ara ›</span></div>`;
+        });
+      }
+    } else {
+      if (ustSekmeler) ustSekmeler.classList.remove("gizli");
+      sekmeSec(aktifUstFiltre);
+    }
+  }
+
+  function sekmeSec(tur, geriGeldi = false) {
+    if (tur === "kisiler") tur = "odalar";
+    aktifUstFiltre = tur;
+    ["odalar", "okunmamis", "gruplar"].forEach(k => {
+      const btn = document.getElementById("tab-" + k);
+      if (btn) btn.classList.toggle("aktif", k === tur);
+    });
+    const alan = document.getElementById("liste-alani");
+    if (!alan) return;
+    alan.innerHTML = "";
+    const odalar = (typeof tumVeri !== "undefined" && tumVeri.odalar) ? tumVeri.odalar : [];
+    const filtrelenmis = odalar.filter(o => {
+      if (tur === "gruplar") return !String(o.oda_kodu).startsWith("ozel_");
+      if (tur === "okunmamis") return Number(o.okunmamis || 0) > 0;
+      return true;
+    });
+    if (filtrelenmis.length === 0) {
+      alan.innerHTML = `<div style="text-align:center; color:#8696a0; padding:48px 20px; font-size:14px;">Bu sekmede sohbet bulunmuyor.<br><br>Yeni mesaj başlatmak için sağ alttaki <b>+</b> butonuna dokunun.</div>`;
+      return;
+    }
+    filtrelenmis.forEach(o => {
+      const kilit = o.kilitli ? "🔒 " : "";
+      const ikon = String(o.oda_kodu).startsWith("ozel_") ? "👤" : "👥";
+      alan.innerHTML += `<div class="oge" onclick="odayaGir('${o.oda_kodu}', '${o.oda_adi}', ${o.kilitli})"><span>${ikon} ${kilit}<b>${o.oda_adi}</b></span><span style="color:#8696a0;">›</span></div>`;
+    });
+  }
+
+  async function rehberdenYeniSohbetAc() {
+    let ad = "";
+    let tel = "";
+    try {
+      const Contacts = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Contacts;
+      if (Contacts && typeof Contacts.pickContact === "function") {
+        const res = await Contacts.pickContact({ projection: { name: true, phones: true } });
+        const c = res && res.contact;
+        if (!c) return;
+        ad = (c.name && c.name.display) || "Rehber Kişisi";
+        tel = (c.phones && c.phones[0] && c.phones[0].number) || "";
+      } else if ("contacts" in navigator && "ContactsManager" in window) {
+        const secilen = await navigator.contacts.select(["name", "tel"], { multiple: false });
+        if (!secilen || !secilen.length) return;
+        ad = (secilen[0].name && secilen[0].name[0]) || "Rehber Kişisi";
+        tel = (secilen[0].tel && secilen[0].tel[0]) || "";
+      } else {
+        tel = prompt("Rehber erişimi için telefon numarasını girin (Örn: 05551234567):") || "";
+        ad = tel;
+      }
+    } catch (e) {
+      return;
+    }
+    if (!tel) return alert("Seçilen kişide geçerli bir telefon numarası bulunamadı.");
+
+    try {
+      const r = await fetch("/api/rehber_kontrol", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isteyen_kadi: aktifKul.kadi, telefon: tel })
+      });
+      const d = await r.json();
+      if (d.bulundu) {
+        odayaGir(d.oda_kodu, d.etiket || ad, false);
+      } else {
+        davetHedefKisi = { ad: ad, tel: tel };
+        document.getElementById("davet-kisi-baslik").textContent = ad;
+        document.getElementById("davet-kisi-alt").textContent = `${tel} numarasında HaSeHa Mesaj yüklü değil. Nasıl davet etmek istersiniz?`;
+        document.getElementById("modal-davet").classList.remove("gizli");
+      }
+    } catch (err) {
+      alert("Sunucu kontrolü sırasında bağlantı hatası oluştu.");
+    }
+  }
+
+  async function davetLinkGonder() {
+    const metin = `Merhaba ${davetHedefKisi.ad}, güvenli sesli ve görüntülü görüşmek için HaSeHa Mesaj uygulamasını indir: ${window.location.origin}`;
+    document.getElementById("modal-davet").classList.add("gizli");
+    try {
+      const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+      if (Share && typeof Share.share === "function") {
+        await Share.share({ title: "HaSeHa Mesaj Daveti", text: metin, url: window.location.origin, dialogTitle: "Bağlantıyı Gönder" });
+        return;
+      }
+      if (navigator.share) {
+        await navigator.share({ title: "HaSeHa Mesaj", text: metin, url: window.location.origin });
+        return;
+      }
+    } catch (e) {}
+    window.location.href = `sms:${davetHedefKisi.tel}?body=${encodeURIComponent(metin)}`;
+  }
+
+  async function davetApkGonder() {
+    document.getElementById("modal-davet").classList.add("gizli");
+    try {
+      const ApkShare = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApkShare;
+      if (ApkShare && typeof ApkShare.shareApk === "function") {
+        await ApkShare.shareApk();
+        return;
+      }
+    } catch (e) {}
+    alert("APK paylaşım modülü hazırlanıyor; son adım olan yeni APK kurulduğunda telefondaki yüklü APK dosyasını doğrudan paylaşabileceksiniz.");
+  }
+
 
 async function rehberAktarBaslat() {
   if ("contacts" in navigator && "ContactsManager" in window) {
