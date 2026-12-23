@@ -244,7 +244,7 @@
     <button class="ikincil" onclick="canliIzlemeKapat()">Kapat</button>
   </div>
 </div>
-<div id="modal-gelen-arama" class="modal gizli" style="z-index:200;">
+<div id="modal-gelen-arama" class="model gizli" style="z-index:9999;">
   <div class="kart" style="width:100%; max-width:360px; text-align:center; background:#075e54; color:#fff;">
     <div id="gelen-arama-tur" style="font-size:13px; color:#b2dfdb; margin-bottom:6px;">📞 Gelen Arama</div>
     <h2 id="gelen-arama-kim" style="margin:6px 0 18px 0;">Arayan Kisi</h2>
@@ -677,10 +677,9 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
           listeAlani.innerHTML += `<div class="oge" onclick="odayaGir('${g.oda_kodu}', '${g.ad}', false)"><span>${g.tur === 'goruntulu' ? '📹' : '📞'} <b>${g.ad}</b><br><small style="color:#667781;">${g.tarih || ''}</small></span><span style="color:#00a8e8; font-weight:bold;">Ara ›</span></div>`;
         });
       }
-    } else {
-      if (ustSekmeler) ustSekmeler.classList.remove("gizli");
-      sekmeSec(aktifUstFiltre);
-    }
+  function rehberIsmiGetir(odaKodu, varsayilanAd) {
+    const kayitli = localStorage.getItem("haseha_rehber_ad_" + odaKodu);
+    return (kayitli && kayitli.trim()) ? kayitli.trim() : varsayilanAd;
   }
 
   function sekmeSec(tur, geriGeldi = false) {
@@ -695,6 +694,7 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
     alan.innerHTML = "";
     const odalar = (typeof tumVeri !== "undefined" && tumVeri.odalar) ? tumVeri.odalar : [];
     const filtrelenmis = odalar.filter(o => {
+      if (o.oda_kodu === "genel") return false;
       if (tur === "gruplar") return !String(o.oda_kodu).startsWith("ozel_");
       if (tur === "okunmamis") return Number(o.okunmamis || 0) > 0;
       return true;
@@ -706,7 +706,9 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
     filtrelenmis.forEach(o => {
       const kilit = o.kilitli ? "🔒 " : "";
       const ikon = String(o.oda_kodu).startsWith("ozel_") ? "👤" : "👥";
-      alan.innerHTML += `<div class="oge" onclick="odayaGir('${o.oda_kodu}', '${o.oda_adi}', ${o.kilitli})"><span>${ikon} ${kilit}<b>${o.oda_adi}</b></span><span style="color:#8696a0;">›</span></div>`;
+      const gosterilecekAd = rehberIsmiGetir(o.oda_kodu, o.oda_adi);
+      const guvenliAd = gosterilecekAd.replace(/'/g, "\\'");
+      alan.innerHTML += `<div class="oge" onclick="odayaGir('${o.oda_kodu}', '${guvenliAd}', ${o.kilitli})"><span>${ikon} ${kilit}<b>${gosterilecekAd}</b></span><span style="color:#8696a0;">›</span></div>`;
     });
   }
 
@@ -714,8 +716,14 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
     let ad = "";
     let tel = "";
     try {
+      const RehberSec = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.RehberSec;
       const Contacts = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Contacts;
-      if (Contacts && typeof Contacts.pickContact === "function") {
+      if (RehberSec && typeof RehberSec.sec === "function") {
+        const res = await RehberSec.sec();
+        if (!res || !res.telefon) return;
+        ad = res.ad || res.telefon;
+        tel = res.telefon;
+      } else if (Contacts && typeof Contacts.pickContact === "function") {
         const res = await Contacts.pickContact({ projection: { name: true, phones: true } });
         const c = res && res.contact;
         if (!c) return;
@@ -727,7 +735,7 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
         ad = (secilen[0].name && secilen[0].name[0]) || "Rehber Kişisi";
         tel = (secilen[0].tel && secilen[0].tel[0]) || "";
       } else {
-        tel = prompt("Rehber erişimi için telefon numarasını girin (Örn: 05551234567):") || "";
+        tel = prompt("Telefon numarasını girin (Örn: 05551234567):") || "";
         ad = tel;
       }
     } catch (e) {
@@ -743,10 +751,13 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
       });
       const d = await r.json();
       if (d.bulundu) {
-        odayaGir(d.oda_kodu, d.etiket || ad, false);
+        const kayitliIsim = (ad && ad.trim()) ? ad.trim() : (d.etiket || tel);
+        localStorage.setItem("haseha_rehber_ad_" + d.oda_kodu, kayitliIsim);
+        if (typeof verileriYukle === "function") verileriYukle();
+        odayaGir(d.oda_kodu, kayitliIsim, false);
       } else {
-        davetHedefKisi = { ad: ad, tel: tel };
-        document.getElementById("davet-kisi-baslik").textContent = ad;
+        davetHedefKisi = { ad: ad || tel, tel: tel };
+        document.getElementById("davet-kisi-baslik").textContent = ad || tel;
         document.getElementById("davet-kisi-alt").textContent = `${tel} numarasında HaSeHa Mesaj yüklü değil. Nasıl davet etmek istersiniz?`;
         document.getElementById("modal-davet").classList.remove("gizli");
       }
@@ -755,8 +766,6 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
     }
   }
 
-  async function davetLinkGonder() {
-    const metin = `Merhaba ${davetHedefKisi.ad}, güvenli sesli ve görüntülü görüşmek için HaSeHa Mesaj uygulamasını indir: ${window.location.origin}`;
     document.getElementById("modal-davet").classList.add("gizli");
     try {
       const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
@@ -1801,15 +1810,17 @@ async function androidFcmBaslat() {
       fcmTokenSunucuyaGonder();
     });
 
-    const fcmAramaAc = (d, otomatikCevap) => {
+    const fcmAramaAc = (d) => {
       if (d.tip !== "gelen_arama" || !d.arayan_kadi) return;
+      const oKodu = d.oda_kodu || "";
+      const rehberAd = oKodu ? (localStorage.getItem("haseha_rehber_ad_" + oKodu) || d.arayan_etiket || d.arayan_kadi) : (d.arayan_etiket || d.arayan_kadi);
       const sinyal = {
         tip: "arama_istegi",
         cagri_id: d.cagri_id || "",
         arayan_kadi: d.arayan_kadi,
-        arayan_etiket: d.arayan_etiket || d.arayan_kadi,
+        arayan_etiket: rehberAd,
         tur: d.tur || "goruntulu",
-        oda_kodu: d.oda_kodu || ""
+        oda_kodu: oKodu
       };
       let deneme = 0;
       const bekle = setInterval(() => {
@@ -1819,12 +1830,25 @@ async function androidFcmBaslat() {
           if (sinyal.oda_kodu) {
             ws.send(JSON.stringify({ tip: "katil", oda_kodu: sinyal.oda_kodu }));
           }
-          bekleyenArama = sinyal;
-          if (otomatikCevap && typeof aramayiCevapla === "function") {
-            setTimeout(() => aramayiCevapla(), 300);
-          } else if (typeof webrtcSinyalGeldi === "function") {
+          if (typeof webrtcSinyalGeldi === "function") {
             webrtcSinyalGeldi(sinyal);
           }
+        } else if (deneme > 40) {
+          clearInterval(bekle);
+        }
+      }, 250);
+    };
+
+    PushNotifications.addListener("pushNotificationReceived", (notification) => {
+      const d = notification.data || {};
+      fcmAramaAc(d);
+    });
+
+    PushNotifications.addListener("pushNotificationActionPerformed", (action) => {
+      const d = (action.notification && action.notification.data) || {};
+      fcmAramaAc(d);
+    });
+
         } else if (deneme > 40) {
           clearInterval(bekle);
         }
