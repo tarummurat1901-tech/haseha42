@@ -5,7 +5,7 @@ import psycopg2
 import hashlib
 import smtplib
 from email.message import EmailMessage
-from datetime import datetime
+from datetime import datetime, timedelta
 from werkzeug.utils import secure_filename
 from flask import Flask, render_template, request, jsonify, send_from_directory
 from flask_sock import Sock
@@ -40,6 +40,7 @@ for _fn in ["leaflet.css", "leaflet.js"]:
 
 sock = Sock(app)
 bagli_istemciler = {}
+aktif_cagrilar = {}
 DATABASE_URL = os.environ.get("DATABASE_URL")
 
 def db_baglan():
@@ -457,8 +458,19 @@ def websocket_baglanti(ws):
             if not ham:
                 break
             veri = json.loads(ham)
-            if veri.get("tip") == "katil":
-                bagli_istemciler[ws] = veri.get("oda_kodu")
+                        if veri.get("tip") == "katil":
+                            oda_kodu = veri.get("oda_kodu")
+                            bagli_istemciler[ws] = oda_kodu
+                            if oda_kodu in aktif_cagrilar:
+                                cagri_bilgi = aktif_cagrilar[oda_kodu]
+                                if (datetime.now().timestamp() - cagri_bilgi.get("_ts", 0)) < 45:
+                                    try:
+                                        ws.send(json.dumps(cagri_bilgi["paket"]))
+                                    except Exception:
+                                        pass
+                                else:
+                                    aktif_cagrilar.pop(oda_kodu, None)
+
             elif veri.get("tip") == "mesaj":
                 oda = veri["oda_kodu"]
                 kadi = veri["kadi"]
@@ -505,28 +517,29 @@ def websocket_baglanti(ws):
             ):
                 hedef_kadi = veri.get("hedef_kadi", "")
                 oda = veri.get("oda_kodu", "")
+                tip = veri.get("tip")
                 paket = json.dumps(veri)
-                hedef_cevrimici = False
+
+                if tip == "arama_istegi" and oda:
+                    aktif_cagrilar[oda] = {"paket": veri, "_ts": datetime.now().timestamp()}
+                elif tip in ("arama_kabul", "arama_red", "arama_bitti") and oda:
+                    aktif_cagrilar.pop(oda, None)
 
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci == ws:
                         continue
-
                     if oda and istemci_odasi != oda:
                         continue
-
                     try:
                         istemci.send(paket)
-                        hedef_cevrimici = True
                     except Exception:
                         bagli_istemciler.pop(istemci, None)
 
-                if veri.get("tip") == "arama_istegi":
+                if tip == "arama_istegi":
                     arayan_kadi = veri.get("arayan_kadi", "")
                     arayan_etiket = veri.get("arayan_etiket", arayan_kadi)
                     tur = veri.get("tur", "goruntulu")
                     cagri_id = veri.get("cagri_id", "")
-
                     push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
     finally:
@@ -615,9 +628,9 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
                     "tur": str(tur),
                     "cagri_id": str(cagri_id)
                 },
-                android=messaging.AndroidConfig(
+                                android=messaging.AndroidConfig(
                     priority="high",
-                    ttl=30
+                    ttl=timedelta(seconds=30)
                 ),
                 token=tok
             )
