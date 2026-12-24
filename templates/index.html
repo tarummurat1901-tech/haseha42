@@ -1943,57 +1943,59 @@ async function medyaHazirla(tur) {
     bekleyenArama = null;
   }
 
-  function peerOlustur(karsiKadi, karsiEtiket) {
-    if (peerMap[karsiKadi]) return peerMap[karsiKadi];
-    const pc = new RTCPeerConnection(rtcAyar);
-    peerMap[karsiKadi] = pc;
-    if (yerelAkis) yerelAkis.getTracks().forEach(track => pc.addTrack(track, yerelAkis));
+function peerOlustur(karsiKadi, karsiEtiket) {
+  if (peerMap[karsiKadi]) return peerMap[karsiKadi];
+  const pc = new RTCPeerConnection(rtcAyar);
+  peerMap[karsiKadi] = pc;
+  if (yerelAkis) yerelAkis.getTracks().forEach(track => pc.addTrack(track, yerelAkis));
 
-    pc.onicecandidate = (e) => {
-      if (e.candidate && ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          tip: "webrtc_ice", cagri_id: aktifAramaId, oda_kodu: aktifOda,
-          gonderen_kadi: aktifKul.kadi, hedef_kadi: karsiKadi, aday: e.candidate
-        }));
-    };
-    pc.ontrack = (e) => {
-      zilSesiDurdur();
-      const uzakAkis = e.streams[0];
-      if (aktifAramaTur === "goruntulu") {
-        let kutu = document.getElementById(`vid-kutu-${karsiKadi}`);
-        if (!kutu) {
-          kutu = document.createElement("div");
-          kutu.id = `vid-kutu-${karsiKadi}`;
-          kutu.style.cssText = "position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;";
-          kutu.innerHTML = `<video id="vid-${karsiKadi}" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video><div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">${karsiEtiket || karsiKadi}</div>`;
-          document.getElementById("video-izgara").appendChild(kutu);
-        }
-        const v = document.getElementById(`vid-${karsiKadi}`);
-        if (v) {
-          v.srcObject = uzakAkis;
-          v.muted = false;
-          v.play().catch(() => {});
-        }
-      } else {
-        let kutu = document.getElementById(`ses-kutu-${karsiKadi}`);
-        if (!kutu) {
-          kutu = document.createElement("div");
-          kutu.id = `ses-kutu-${karsiKadi}`;
-          kutu.style.cssText = "background:#1e272e; border:1px solid #00897b; border-radius:14px; padding:24px; text-align:center; margin:auto; width:90%;";
-          kutu.innerHTML = `<div style="font-size:38px; margin-bottom:8px;">📞</div><div style="font-weight:bold; font-size:16px;">${karsiEtiket || karsiKadi}</div><div style="font-size:12px; color:#80cbc4; margin-top:4px;">Sesli Gorusme Aktif</div><audio id="aud-${karsiKadi}" autoplay playsinline></audio>`;
-          document.getElementById("video-izgara").appendChild(kutu);
-        }
-        const a = document.getElementById(`aud-${karsiKadi}`);
-        if (a) {
-          a.srcObject = uzakAkis;
-          a.muted = false;
-          a.play().catch(() => {});
-        }
+  pc.onicecandidate = (e) => {
+    if (e.candidate && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        tip: "webrtc_ice", cagri_id: aktifAramaId, oda_kodu: aktifOda,
+        gonderen_kadi: aktifKul.kadi, hedef_kadi: karsiKadi, aday: e.candidate
+      }));
+    }
+  };
+
+  pc.ontrack = (e) => {
+    zilSesiDurdur();
+    const uzakAkis = e.streams[0];
+    if (aktifAramaTur === "goruntulu") {
+      let kutu = document.getElementById(`vid-kutu-${karsiKadi}`);
+      if (!kutu) {
+        kutu = document.createElement("div");
+        kutu.id = `vid-kutu-${karsiKadi}`;
+        kutu.style.cssText = "position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;";
+        kutu.innerHTML = `<video id="vid-${karsiKadi}" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video><div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">${karsiEtiket || karsiKadi}</div>`;
+        document.getElementById("video-izgara").appendChild(kutu);
       }
-    };
+      const v = document.getElementById(`vid-${karsiKadi}`);
+      if (v) {
+        v.srcObject = uzakAkis;
+        v.muted = false;
+        v.play().catch(() => {});
+      }
+    } else {
+      let kutu = document.getElementById(`ses-kutu-${karsiKadi}`);
+      if (!kutu) {
+        kutu = document.createElement("div");
+        kutu.id = `ses-kutu-${karsiKadi}`;
+        kutu.style.cssText = "background:#1e272e; border:1px solid #00897b; border-radius:14px; padding:24px; text-align:center; margin:auto; width:90%;";
+        kutu.innerHTML = `<div style="font-size:38px; margin-bottom:8px;">📞</div><div style="font-weight:bold; font-size:16px;">${karsiEtiket || karsiKadi}</div><div style="font-size:12px; color:#80cbc4; margin-top:4px;">Sesli Gorusme Aktif</div><audio id="aud-${karsiKadi}" autoplay playsinline></audio>`;
+        document.getElementById("video-izgara").appendChild(kutu);
+      }
+      const a = document.getElementById(`aud-${karsiKadi}`);
+      if (a) {
+        a.srcObject = uzakAkis;
+        a.muted = false;
+        a.play().catch(() => {});
+      }
+    }
+  };
 
-     return pc;
-  }
+  return pc;
+}
 
   async function webrtcSinyalGeldi(m) {
     if (!aktifKul) return;
@@ -2204,7 +2206,7 @@ function fcmTokenSunucuyaGonder() {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kadi: kadi, token: token })
     }).catch(() => {});
-  }
+  } catch (e) {}
 }
 
 window.addEventListener("load", () => {
