@@ -36,6 +36,11 @@
   .balon img { max-width: 100%; border-radius: 8px; margin-top: 5px; display: block; }
   .alt-yaz { background: #f0f0f0; padding: 8px 8px 54px 8px; display: flex; gap: 6px; align-items: center; }
   .alt-yaz input[type="text"] { margin: 0; border-radius: 20px; padding: 10px 14px; }
+  .balon.secili-balon { outline: 2.5px solid #00a8e8; background: #e1f5fe !important; }
+  .mesaj-secim-kutusu { display: none; width: 20px; height: 20px; accent-color: #00a8e8; cursor: pointer; flex-shrink: 0; }
+  .coklu-secim-aktif .mesaj-secim-kutusu { display: inline-block; }
+  .mesaj-satir { display: flex; align-items: center; gap: 8px; width: 100%; }
+  .mesaj-satir.ben-satir { justify-content: flex-end; }
   .alt-yaz button { width: auto; border-radius: 50%; padding: 10px 14px; margin: 0; }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 20px; z-index: 99; }
 </style>
@@ -158,7 +163,19 @@
   </div>
 
 <div id="sohbet-alani" class="gizli">
-  <div class="ust-bar">
+    <div id="coklu-islem-bar" class="ust-bar gizli" style="background:#00695c;">
+    <div style="display:flex; align-items:center; gap:8px;">
+      <button onclick="cokluSecimKapat()" style="margin:0; padding:6px 10px; background:rgba(255,255,255,0.2);">✖ İptal</button>
+      <span id="coklu-secim-sayac" style="font-size:14px;">0 Seçildi</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:6px;">
+      <button onclick="cokluMesajKopyala()" style="background:#455a64; padding:7px 10px; margin:0;" title="Toplu Kopyala">📋</button>
+      <button onclick="cokluMesajPaylas()" style="background:#1565c0; padding:7px 10px; margin:0;" title="Toplu Paylaş">📤</button>
+      <button onclick="cokluMesajSil()" style="background:#c62828; padding:7px 10px; margin:0;" title="Toplu Sil">🗑️</button>
+    </div>
+  </div>
+
+ <div class="ust-bar">
     <div style="display:flex; align-items:center; gap:8px;">
       <button onclick="listeyeDon()" style="margin:0; width:38px; height:38px; padding:0; background:rgba(255,255,255,0.18); border:1.5px solid rgba(255,255,255,0.35); border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.18);" title="Geri">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="#ffffff"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
@@ -221,6 +238,7 @@
     <button onclick="seciliMesajKopyala()" style="background:#455a64; margin-bottom:8px;">📋 Metni Kopyala</button>
     <button id="btn-secili-benden-sil" onclick="seciliMesajSil('benden')" style="background:#ef6c00; margin-bottom:8px; display:block;">🗑️ Benden Sil</button>
     <button id="btn-secili-herkesten-sil" onclick="seciliMesajSil('herkesten')" style="background:#c62828; margin-bottom:8px; display:none;">⛔ Herkesten Sil (2 Dk)</button>
+    <button onclick="cokluSecimBaslat()" style="background:#00838f; margin-bottom:8px;">☑️ Çoklu Seçim Yap</button>
     <button class="ikincil" onclick="document.getElementById('modal-mesaj-secenek').classList.add('gizli')">Vazgec</button>
   </div>
 </div>
@@ -1149,6 +1167,132 @@ function seciliMesajSil(tur = "benden") {
   if (seciliMesajObj) mesajSil(seciliMesajObj.id, tur);
 }
 
+let cokluSecimModu = false;
+const seciliMesajIdleri = new Set();
+
+function cokluSecimBaslat() {
+  document.getElementById("modal-mesaj-secenek").classList.add("gizli");
+  cokluSecimModu = true;
+  seciliMesajIdleri.clear();
+  document.getElementById("mesajlar").classList.add("coklu-secim-aktif");
+  document.getElementById("coklu-islem-bar").classList.remove("gizli");
+  if (seciliMesajObj && seciliMesajObj.id) {
+    cokluMesajSecimDegistir(seciliMesajObj.id, true);
+  } else {
+    cokluSecimSayacGuncelle();
+  }
+}
+
+function cokluSecimKapat() {
+  cokluSecimModu = false;
+  seciliMesajIdleri.clear();
+  document.getElementById("mesajlar").classList.remove("coklu-secim-aktif");
+  document.getElementById("coklu-islem-bar").classList.add("gizli");
+  document.querySelectorAll(".mesaj-secim-kutusu").forEach(cb => cb.checked = false);
+  document.querySelectorAll(".balon.secili-balon").forEach(b => b.classList.remove("secili-balon"));
+}
+
+function cokluSecimSayacGuncelle() {
+  document.getElementById("coklu-secim-sayac").innerText = `${seciliMesajIdleri.size} Seçildi`;
+}
+
+function cokluMesajSecimDegistir(id, zorlaDurum = null) {
+  const numId = Number(id);
+  const yeniDurum = zorlaDurum !== null ? zorlaDurum : !seciliMesajIdleri.has(numId);
+  if (yeniDurum) seciliMesajIdleri.add(numId);
+  else seciliMesajIdleri.delete(numId);
+
+  const cb = document.getElementById(`cb-msg-${numId}`);
+  if (cb) cb.checked = yeniDurum;
+  const balon = document.getElementById(`balon-${numId}`);
+  if (balon) balon.classList.toggle("secili-balon", yeniDurum);
+  cokluSecimSayacGuncelle();
+}
+
+function seciliMesajlariSiraliGetir() {
+  const sirali = [];
+  document.querySelectorAll("#mesajlar .mesaj-satir").forEach(satir => {
+    const id = Number(satir.dataset.msgId);
+    if (seciliMesajIdleri.has(id) && mesajHafizaMap[id]) {
+      sirali.push(mesajHafizaMap[id]);
+    }
+  });
+  return sirali;
+}
+
+function cokluMetinHazirla(liste) {
+  return liste.map(m => {
+    const tamDosyaUrl = m.dosya_yolu ? (location.origin + m.dosya_yolu) : "";
+    const parca = [m.icerik, tamDosyaUrl].filter(Boolean).join(" ");
+    return `[${m.tarih}] ${m.etiket}: ${parca}`;
+  }).join("\n\n");
+}
+
+function cokluMesajKopyala() {
+  const liste = seciliMesajlariSiraliGetir();
+  if (liste.length === 0) return alert("Lütfen en az 1 mesaj seçin.");
+  const metin = cokluMetinHazirla(liste);
+  navigator.clipboard.writeText(metin);
+  alert(`${liste.length} mesaj panoya kopyalandı!`);
+  cokluSecimKapat();
+}
+
+async function cokluMesajPaylas() {
+  const liste = seciliMesajlariSiraliGetir();
+  if (liste.length === 0) return alert("Lütfen en az 1 mesaj seçin.");
+  const metin = cokluMetinHazirla(liste);
+  try {
+    const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+    if (Share && typeof Share.share === "function") {
+      await Share.share({ title: "HaSeHa Mesaj Paylaşımı", text: metin, dialogTitle: "Mesajları Paylaş" });
+      cokluSecimKapat();
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ title: "HaSeHa Mesaj", text: metin });
+      cokluSecimKapat();
+      return;
+    }
+  } catch (e) {}
+  navigator.clipboard.writeText(metin);
+  alert(`${liste.length} mesaj paylaşım için panoya kopyalandı!`);
+  cokluSecimKapat();
+}
+
+async function cokluMesajSil() {
+  const liste = seciliMesajlariSiraliGetir();
+  if (liste.length === 0) return alert("Lütfen silinecek en az 1 mesaj seçin.");
+
+  const hepsiBenimVeYeni = liste.every(m => {
+    const gecen = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 999999;
+    return (m.kadi === aktifKul.kadi) && (gecen <= 120000);
+  });
+
+  let tur = "benden";
+  if (hepsiBenimVeYeni) {
+    const herkestenMi = confirm(`${liste.length} mesaj seçildi.\n\n• HERKESTEN kalıcı silmek için TAMAM'a basın.\n• Sadece SİZDEN silmek için İPTAL'e basın.`);
+    tur = herkestenMi ? "herkesten" : "benden";
+  } else {
+    if (!confirm(`Seçilen ${liste.length} mesaj sadece sizin ekranınızdan silinsin mi?`)) return;
+  }
+
+  for (const m of liste) {
+    try {
+      const res = await fetch("/api/mesaj_sil", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: m.id, oda_kodu: aktifOda, kadi: aktifKul.kadi, tur: tur })
+      });
+      const d = await res.json();
+      if (d.ok) {
+        silinenIdKaydet(m.id);
+        const el = document.getElementById(`msg-${m.id}`);
+        if (el) el.remove();
+      }
+    } catch (e) {}
+  }
+  cokluSecimKapat();
+}
+
 function mesajCiz(m) {
   if (bendenSilinenIdler.has(Number(m.id))) return;
   mesajHafizaMap[m.id] = m;
@@ -1174,21 +1318,48 @@ function mesajCiz(m) {
     tikHtml = `<span id="tik-${m.id}" style="font-weight:bold; font-size:12px; color:${tikRenk}; margin-left:6px;">${tikSembol}</span>`;
   }
 
+  const satir = document.createElement("div");
+  satir.id = `msg-${m.id}`;
+  satir.dataset.msgId = m.id;
+  satir.className = `mesaj-satir ${benim ? 'ben-satir' : ''}`;
+
+  const cb = document.createElement("input");
+  cb.type = "checkbox";
+  cb.id = `cb-msg-${m.id}`;
+  cb.className = "mesaj-secim-kutusu";
+  cb.onchange = () => cokluMesajSecimDegistir(m.id, cb.checked);
+
   const div = document.createElement("div");
-  div.id = `msg-${m.id}`;
+  div.id = `balon-${m.id}`;
   div.className = `balon ${benim ? 'ben' : ''}`;
   div.style.userSelect = "none";
   div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span>${tikHtml}</div>`;
+
+  div.addEventListener("click", (e) => {
+    if (cokluSecimModu) {
+      e.preventDefault();
+      e.stopPropagation();
+      cokluMesajSecimDegistir(m.id);
+    }
+  });
   div.addEventListener("touchstart", () => {
+    if (cokluSecimModu) return;
     basiliTutZamanlayici = setTimeout(() => mesajSecenekAc(m), 1000);
   }, { passive: true });
   div.addEventListener("touchend", () => clearTimeout(basiliTutZamanlayici));
   div.addEventListener("touchmove", () => clearTimeout(basiliTutZamanlayici));
   div.addEventListener("contextmenu", (e) => {
     e.preventDefault();
-    mesajSecenekAc(m);
+    if (cokluSecimModu) {
+      cokluMesajSecimDegistir(m.id);
+    } else {
+      mesajSecenekAc(m);
+    }
   });
-  kutu.appendChild(div);
+
+  satir.appendChild(cb);
+  satir.appendChild(div);
+  kutu.appendChild(satir);
   kutu.scrollTop = kutu.scrollHeight;
 }
 
