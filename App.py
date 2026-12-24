@@ -586,9 +586,14 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
     if oda.startswith("ozel_"):
         parcalar = [p for p in oda.replace("ozel_", "", 1).split("_") if p != gonderen_kadi]
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = ANY(%s)", (parcalar,))
+        aboneler = c.fetchall()
+        c.execute("SELECT kadi, token FROM fcm_tokenlar WHERE LOWER(kadi) = ANY(%s)", ([k.lower() for k in parcalar],))
+        fcm_kayitlar = c.fetchall()
     else:
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi != %s", (gonderen_kadi,))
-    aboneler = c.fetchall()
+        aboneler = c.fetchall()
+        c.execute("SELECT kadi, token FROM fcm_tokenlar WHERE LOWER(kadi) != %s", (gonderen_kadi.lower(),))
+        fcm_kayitlar = c.fetchall()
     conn.close()
     for kadi_alici, ab_json in aboneler:
         try:
@@ -596,6 +601,24 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
         except Exception as e:
             print("PUSH HATASI:", kadi_alici, e)
+    if firebase_admin._apps:
+        for kadi_alici, tok in fcm_kayitlar:
+            try:
+                fcm_msg = messaging.Message(
+                    data={
+                        "tip": "yeni_mesaj",
+                        "baslik": f"💬 {etiket}",
+                        "metin": icerik or f"📎 {dosya_adi}",
+                        "oda_kodu": str(oda),
+                        "alici_kadi": str(kadi_alici)
+                    },
+                    android=messaging.AndroidConfig(priority="high"),
+                    token=tok
+                )
+                messaging.send(fcm_msg)
+            except Exception as e:
+                print("FCM MESAJ HATASI:", kadi_alici, e)
+
 @app.route("/api/fcm_kaydet", methods=["POST"])
 def fcm_kaydet():
     d = request.json
