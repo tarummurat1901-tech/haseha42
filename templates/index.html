@@ -2249,9 +2249,14 @@ function fcmTokenSunucuyaGonder() {
   }
 }
 
-window.addEventListener("androidGelenArama", (e) => {
-  const d = e.detail || {};
-  if (!d.arayan_kadi) return;
+const islenenAndroidCagrilar = new Set();
+function androidAramaVerisiIsle(d) {
+  if (!d || !d.arayan_kadi) return;
+  const anahtar = (d.cagri_id || d.arayan_kadi) + "_" + (d.eylem || "bekle");
+  if (islenenAndroidCagrilar.has(anahtar)) return;
+  islenenAndroidCagrilar.add(anahtar);
+  window.__bekleyenAndroidArama = null;
+
   const oKodu = d.oda_kodu || "";
   const rehberAd = oKodu ? (localStorage.getItem("haseha_rehber_ad_" + oKodu) || d.arayan_etiket || d.arayan_kadi) : (d.arayan_etiket || d.arayan_kadi);
   const sinyal = {
@@ -2268,11 +2273,23 @@ window.addEventListener("androidGelenArama", (e) => {
     if (typeof aktifKul !== "undefined" && aktifKul && typeof ws !== "undefined" && ws && ws.readyState === 1) {
       clearInterval(bekle);
       if (sinyal.oda_kodu) ws.send(JSON.stringify({ tip: "katil", oda_kodu: sinyal.oda_kodu }));
-      if (typeof webrtcSinyalGeldi === "function") webrtcSinyalGeldi(sinyal);
-    } else if (deneme > 40) {
+      if (d.eylem === "cevapla") {
+        bekleyenArama = sinyal;
+        aramayiCevapla();
+      } else if (d.eylem === "reddet") {
+        bekleyenArama = sinyal;
+        aramayiReddet();
+      } else if (typeof webrtcSinyalGeldi === "function") {
+        webrtcSinyalGeldi(sinyal);
+      }
+    } else if (deneme > 50) {
       clearInterval(bekle);
     }
   }, 200);
+}
+
+window.addEventListener("androidGelenArama", (e) => {
+  androidAramaVerisiIsle(e.detail || window.__bekleyenAndroidArama);
 });
 
 window.addEventListener("load", () => {
