@@ -565,10 +565,20 @@ def websocket_baglanti(ws):
                     aktif_cagrilar[oda] = {"paket": veri, "_ts": datetime.now().timestamp()}
                 elif tip in ("arama_kabul", "arama_red", "arama_bitti") and oda:
                     aktif_cagrilar.pop(oda, None)
-                    if tip in ("arama_red", "arama_bitti") and oda.startswith("ozel_"):
-                        hedefler = [hedef_kadi] if hedef_kadi else [p for p in oda.replace("ozel_", "", 1).split("_") if p != veri.get("gonderen_kadi", "")]
-                        threading.Thread(target=fcm_iptal_gonder, args=(hedefler, str(oda)), daemon=True).start()
-
+                    if tip in ("arama_red", "arama_bitti"):
+                        gonderen = (veri.get("gonderen_kadi") or veri.get("arayan_kadi") or veri.get("kabul_eden_kadi") or "").strip().lower()
+                        if hedef_kadi:
+                            hedefler = [hedef_kadi]
+                        elif oda.startswith("ozel_"):
+                            hedefler = [p for p in oda.replace("ozel_", "", 1).split("_") if p.lower() != gonderen]
+                        else:
+                            conn = db_baglan()
+                            c = conn.cursor()
+                            c.execute("SELECT kadi FROM fcm_tokenlar WHERE LOWER(kadi) != %s", (gonderen,))
+                            hedefler = [r[0] for r in c.fetchall()]
+                            conn.close()
+                        if hedefler:
+                            threading.Thread(target=fcm_iptal_gonder, args=(hedefler, str(oda)), daemon=True).start()
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci == ws:
                         continue
@@ -685,10 +695,6 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
     for k_alici, tok in kayitlar:
         try:
             msg = messaging.Message(
-                notification=messaging.Notification(
-                    title=baslik,
-                    body="Cevaplamak icin dokunun"
-                ),
                 data={
                     "tip": "gelen_arama",
                     "baslik": baslik,
@@ -701,15 +707,7 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
                 },
                 android=messaging.AndroidConfig(
                     priority="high",
-                    ttl=timedelta(seconds=30),
-                    notification=messaging.AndroidNotification(
-                        channel_id="haseha_arama_kanali",
-                        tag=str(oda),
-                        priority="max",
-                        default_sound=True,
-                        default_vibrate_timings=True,
-                        visibility="public"
-                    )
+                    ttl=timedelta(seconds=30)
                 ),
                 token=tok
             )
