@@ -290,7 +290,7 @@
     <button class="ikincil" onclick="canliIzlemeKapat()">Kapat</button>
   </div>
 </div>
-<div id="modal-gelen-arama" class="model gizli" style="z-index:9999;">
+<div id="modal-gelen-arama" class="modal gizli" style="z-index:9999; background:rgba(0,0,0,0.82);">
   <div class="kart" style="width:100%; max-width:360px; text-align:center; background:#075e54; color:#fff;">
     <div id="gelen-arama-tur" style="font-size:13px; color:#b2dfdb; margin-bottom:6px;">📞 Gelen Arama</div>
     <h2 id="gelen-arama-kim" style="margin:6px 0 18px 0;">Arayan Kisi</h2>
@@ -1792,8 +1792,23 @@ let aktifAramaId = null;
 let bekleyenArama = null;
 let zilZamanlayici = null;
 const peerMap = {};
-const rtcAyar = { iceServers: [{ urls: "stun:" + "stun.l.google." + "com:19302" }] };
-
+const rtcAyar = {
+  iceServers: [
+    { urls: "stun:" + "stun.l.google." + "com:19302" },
+    { urls: "stun:" + "stun1.l.google." + "com:19302" },
+    { urls: "stun:" + "stun2.l.google." + "com:19302" },
+    {
+      urls: "turn:openrelay.metered.ca:80",
+      username: "openrelayproject",
+      credential: "openrelayproject"
+    },
+    {
+      urls: "turn:openrelay.metered.ca:443",
+      username: "openrelayproject",
+      credential: "openrelayproject"
+    }
+  ]
+};
   function telefonZiliCal() {
     try {
       sesMotorunuUyandir();
@@ -1939,9 +1954,7 @@ async function medyaHazirla(tur) {
           tip: "webrtc_ice", cagri_id: aktifAramaId, oda_kodu: aktifOda,
           gonderen_kadi: aktifKul.kadi, hedef_kadi: karsiKadi, aday: e.candidate
         }));
-      }
     };
-
     pc.ontrack = (e) => {
       zilSesiDurdur();
       const uzakAkis = e.streams[0];
@@ -1955,21 +1968,30 @@ async function medyaHazirla(tur) {
           document.getElementById("video-izgara").appendChild(kutu);
         }
         const v = document.getElementById(`vid-${karsiKadi}`);
-        if (v) v.srcObject = uzakAkis;
+        if (v) {
+          v.srcObject = uzakAkis;
+          v.muted = false;
+          v.play().catch(() => {});
+        }
       } else {
         let kutu = document.getElementById(`ses-kutu-${karsiKadi}`);
         if (!kutu) {
           kutu = document.createElement("div");
           kutu.id = `ses-kutu-${karsiKadi}`;
           kutu.style.cssText = "background:#1e272e; border:1px solid #00897b; border-radius:14px; padding:24px; text-align:center; margin:auto; width:90%;";
-          kutu.innerHTML = `<div style="font-size:38px; margin-bottom:8px;">🎙️</div><div style="font-weight:bold; font-size:16px;">${karsiEtiket || karsiKadi}</div><div style="font-size:12px; color:#80cbc4; margin-top:4px;">Baglandi</div><audio id="aud-${karsiKadi}" autoplay></audio>`;
+          kutu.innerHTML = `<div style="font-size:38px; margin-bottom:8px;">📞</div><div style="font-weight:bold; font-size:16px;">${karsiEtiket || karsiKadi}</div><div style="font-size:12px; color:#80cbc4; margin-top:4px;">Sesli Gorusme Aktif</div><audio id="aud-${karsiKadi}" autoplay playsinline></audio>`;
           document.getElementById("video-izgara").appendChild(kutu);
         }
         const a = document.getElementById(`aud-${karsiKadi}`);
-        if (a) a.srcObject = uzakAkis;
+        if (a) {
+          a.srcObject = uzakAkis;
+          a.muted = false;
+          a.play().catch(() => {});
+        }
       }
     };
-    return pc;
+
+     return pc;
   }
 
   async function webrtcSinyalGeldi(m) {
