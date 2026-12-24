@@ -226,6 +226,7 @@
   <div class="kart" style="width:100%; max-width:380px; max-height:90dvh; overflow-y:auto;">
     <h3 style="margin-top:0;">Profil & E-Posta Ayarlari</h3>
     <button onclick="uygulamayiPaylas()" style="background:#00695c; margin-bottom:10px;">📲 Uygulamayi Arkadasina Gonder</button>
+
     <input type="text" id="p-ad" placeholder="Gorunen Isim">
     <input type="tel" id="p-tel" placeholder="Telefon Numaraniz (Orn: 05551234567)">
     <input type="text" id="p-unvan" placeholder="Unvan / Gorev (Istege bagli)">
@@ -1860,6 +1861,12 @@ function zilSesiDurdur() {
     zilZamanlayici = null;
   }
   if (navigator.vibrate) navigator.vibrate(0);
+  try {
+    const ZilKontrol = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ZilKontrol;
+    if (ZilKontrol && typeof ZilKontrol.durdur === "function") {
+      ZilKontrol.durdur();
+    }
+  } catch (e) {}
 }
 
 async function medyaHazirla(tur) {
@@ -1877,12 +1884,31 @@ async function medyaHazirla(tur) {
   return yerelAkis;
 }
 
+  function aramaGecmisiKaydet(odaKodu, ad, tur, yon) {
+    try {
+      const gecmis = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
+      const simdi = new Date();
+      const tarihStr = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + " • " + yon;
+      const gosterimAd = odaKodu ? rehberIsmiGetir(odaKodu, ad || "Sohbet") : (ad || "Sohbet");
+      gecmis.unshift({
+        oda_kodu: odaKodu || "",
+        ad: gosterimAd,
+        tur: tur || "sesli",
+        tarih: tarihStr
+      });
+      if (gecmis.length > 50) gecmis.length = 50;
+      localStorage.setItem("haseha_arama_gecmisi", JSON.stringify(gecmis));
+    } catch (e) {}
+  }
+
   async function aramaBaslat(tur) {
     if (!aktifOda) return;
     try {
       aktifAramaTur = tur;
       aktifAramaId = "cagri_" + Date.now();
       await medyaHazirla(tur);
+      const hedefAd = document.getElementById("sohbet-baslik")?.innerText || aktifOda;
+      aramaGecmisiKaydet(aktifOda, hedefAd, tur, "↗️ Giden Arama");
       document.getElementById("gorusme-baslik").innerText = (tur === "goruntulu" ? "📹 Goruntulu Arama" : "📞 Sesli Arama") + " - Araniyor...";
       document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
       const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
@@ -1904,6 +1930,7 @@ async function medyaHazirla(tur) {
     try {
       aktifAramaTur = veri.tur || "goruntulu";
       aktifAramaId = veri.cagri_id || ("cagri_" + Date.now());
+      aramaGecmisiKaydet(veri.oda_kodu || aktifOda, veri.arayan_etiket || veri.arayan_kadi, aktifAramaTur, "↙️ Gelen Arama");
       if (veri.oda_kodu && aktifOda !== veri.oda_kodu) {
         aktifOda = veri.oda_kodu;
         if (ws && ws.readyState === WebSocket.OPEN) {
@@ -1936,6 +1963,7 @@ async function medyaHazirla(tur) {
     zilSesiDurdur();
     document.getElementById("modal-gelen-arama").classList.add("gizli");
     if (!bekleyenArama) return;
+    aramaGecmisiKaydet(bekleyenArama.oda_kodu || aktifOda, bekleyenArama.arayan_etiket || bekleyenArama.arayan_kadi, bekleyenArama.tur || "sesli", "❌ Reddedilen Arama");
     ws.send(JSON.stringify({
       tip: "arama_red", cagri_id: bekleyenArama.cagri_id, oda_kodu: bekleyenArama.oda_kodu || aktifOda,
       reddeden_etiket: aktifKul.gorunen_ad, hedef_kadi: bekleyenArama.arayan_kadi
@@ -2026,9 +2054,22 @@ function peerOlustur(karsiKadi, karsiEtiket) {
       alert((m.reddeden_etiket || "Karsi taraf") + " aramayi reddetti.");
       if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
     } else if (m.tip === "webrtc_teklif") {
+      if (!yerelAkis) {
+        bekleyenArama = {
+          cagri_id: m.cagri_id,
+          arayan_kadi: m.gonderen_kadi,
+          arayan_etiket: m.gonderen_etiket || m.gonderen_kadi,
+          tur: m.tur || "goruntulu",
+          oda_kodu: m.oda_kodu || aktifOda
+        };
+        document.getElementById("gelen-arama-tur").innerText = (bekleyenArama.tur === "goruntulu") ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Araması";
+        document.getElementById("gelen-arama-kim").innerText = bekleyenArama.arayan_etiket;
+        document.getElementById("modal-gelen-arama").classList.remove("gizli");
+        zilSesiBaslat();
+        return;
+      }
       zilSesiDurdur();
       aktifAramaTur = m.tur || aktifAramaTur;
-      if (!yerelAkis) await medyaHazirla(aktifAramaTur);
       const pc = peerOlustur(m.gonderen_kadi, m.gonderen_etiket);
       await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
       const cevap = await pc.createAnswer();
@@ -2208,10 +2249,36 @@ function fcmTokenSunucuyaGonder() {
   }
 }
 
+window.addEventListener("androidGelenArama", (e) => {
+  const d = e.detail || {};
+  if (!d.arayan_kadi) return;
+  const oKodu = d.oda_kodu || "";
+  const rehberAd = oKodu ? (localStorage.getItem("haseha_rehber_ad_" + oKodu) || d.arayan_etiket || d.arayan_kadi) : (d.arayan_etiket || d.arayan_kadi);
+  const sinyal = {
+    tip: "arama_istegi",
+    cagri_id: d.cagri_id || ("cagri_" + Date.now()),
+    arayan_kadi: d.arayan_kadi,
+    arayan_etiket: rehberAd,
+    tur: d.tur || "goruntulu",
+    oda_kodu: oKodu
+  };
+  let deneme = 0;
+  const bekle = setInterval(() => {
+    deneme++;
+    if (typeof aktifKul !== "undefined" && aktifKul && typeof ws !== "undefined" && ws && ws.readyState === 1) {
+      clearInterval(bekle);
+      if (sinyal.oda_kodu) ws.send(JSON.stringify({ tip: "katil", oda_kodu: sinyal.oda_kodu }));
+      if (typeof webrtcSinyalGeldi === "function") webrtcSinyalGeldi(sinyal);
+    } else if (deneme > 40) {
+      clearInterval(bekle);
+    }
+  }, 200);
+});
+
 window.addEventListener("load", () => {
   setTimeout(androidFcmBaslat, 1500);
 });
-  
+
 </script>
 </body>
 </html>
