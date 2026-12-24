@@ -1135,6 +1135,8 @@ async function mesajSil(id, tur = "benden") {
 
 let seciliMesajObj = null;
 let basiliTutZamanlayici = null;
+let cokluSecimModu = false;
+const seciliMesajIdleri = new Set();
 
 function emojiBarKapat() {
   const bar = document.getElementById("emoji-tepki-bar");
