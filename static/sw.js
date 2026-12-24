@@ -12,7 +12,7 @@ self.addEventListener("push", (event) => {
       silent: false,
       renotify: true,
       requireInteraction: true,
-      vibrate:, [500, 200, 500, 200, 500],
+      vibrate: [500, 200, 500, 200, 500],
       tag: "haseha-gelen-arama-" + (veri.cagri_id || Date.now()),
       actions: [
         { action: "cevapla", title: "✅ Cevapla" },
