@@ -1227,11 +1227,15 @@ let secimIsaretci = null;
 let mevcutKoordinat = { enlem: 38.4237, boylam: 27.1428 };
 let seciliKoordinat = { enlem: 38.4237, boylam: 27.1428 };
 let canliIzlemeId = null;
+async function konumGonder() {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.KonumIzin) {
+        const izinSonuc = await window.Capacitor.Plugins.KonumIzin.kontrol();
+        if (!izinSonuc.izinVerildi) return;
+    }
 
-function konumGonder() {
-  if (!navigator.geolocation) {
+    if (!navigator.geolocation) {
     return alert("Cihaziniz konum paylasimini desteklemiyor.");
-  }
+    }
   navigator.geolocation.getCurrentPosition(
     (pos) => {
       mevcutKoordinat = { enlem: pos.coords.latitude, boylam: pos.coords.longitude };
