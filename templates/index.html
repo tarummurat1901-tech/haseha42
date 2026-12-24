@@ -730,6 +730,8 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
       }
      }
      }
+}
+  
   function rehberIsmiGetir(odaKodu, varsayilanAd) {
     const kayitli = localStorage.getItem("haseha_rehber_ad_" + odaKodu);
     return (kayitli && kayitli.trim()) ? kayitli.trim() : varsayilanAd;
