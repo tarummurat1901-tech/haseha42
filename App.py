@@ -61,6 +61,7 @@ def db_baslat():
     c.execute("CREATE TABLE IF NOT EXISTS mesajlar (id SERIAL PRIMARY KEY, oda_kodu TEXT, gonderen_kadi TEXT, gonderen_etiket TEXT, icerik TEXT, dosya_adi TEXT DEFAULT '', dosya_yolu TEXT DEFAULT '', tarih TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS ayarlar (anahtar TEXT PRIMARY KEY, deger TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (sahip_kadi TEXT, gizlenen_kadi TEXT, PRIMARY KEY (sahip_kadi, gizlenen_kadi))")
+    c.execute("CREATE TABLE IF NOT EXISTS mesaj_tepkiler (mesaj_id INTEGER, kadi TEXT, emoji TEXT, PRIMARY KEY (mesaj_id, kadi))")
     c.execute("CREATE TABLE IF NOT EXISTS push_abonelikler (kadi TEXT PRIMARY KEY, abonelik_json TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS fcm_tokenlar (kadi TEXT PRIMARY KEY, token TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS gizli_mesajlar (kadi TEXT, mesaj_id INTEGER, PRIMARY KEY (kadi, mesaj_id))")
@@ -298,14 +299,21 @@ def oda_mesajlari(oda_kodu):
           AND id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
         ORDER BY id ASC LIMIT 200
     """, (oda_kodu, kadi))
+    satirlar = c.fetchall()
+    mesaj_idler = [r[0] for r in satirlar]
+    tepki_map = {}
+    if mesaj_idler:
+        c.execute("SELECT mesaj_id, kadi, emoji FROM mesaj_tepkiler WHERE mesaj_id = ANY(%s)", (mesaj_idler,))
+        for mid, tkadi, temoji in c.fetchall():
+            tepki_map.setdefault(mid, []).append({"kadi": tkadi, "emoji": temoji})
     liste = [{
         "id": r[0], "kadi": r[1], "etiket": r[2], "icerik": r[3],
         "dosya_adi": r[4], "dosya_yolu": r[5], "tarih": r[6],
-        "olusturma_ts": r[7], "durum": r[8], "iletim_zamani": r[9], "okunma_zamani": r[10]
-    } for r in c.fetchall()]
+        "olusturma_ts": r[7], "durum": r[8], "iletim_zamani": r[9], "okunma_zamani": r[10],
+        "tepkiler": tepki_map.get(r[0], [])
+    } for r in satirlar]
     conn.close()
     return jsonify(liste)
-
 @app.route("/api/mesaj_durum", methods=["POST"])
 def mesaj_durum():
     d = request.json
@@ -388,6 +396,39 @@ def mesaj_sil():
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "mesaj": "Mesaj sizden silindi."})
+@app.route("/api/mesaj_tepki", methods=["POST"])
+def mesaj_tepki():
+    d = request.json
+    mid = d.get("id")
+    oda = d.get("oda_kodu", "")
+    kadi = d.get("kadi", "").strip().lower()
+    emoji = d.get("emoji", "").strip()
+    if not mid or not kadi:
+        return jsonify({"ok": False})
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("SELECT emoji FROM mesaj_tepkiler WHERE mesaj_id=%s AND kadi=%s", (mid, kadi))
+    mevcut = c.fetchone()
+    if mevcut and mevcut[0] == emoji:
+        c.execute("DELETE FROM mesaj_tepkiler WHERE mesaj_id=%s AND kadi=%s", (mid, kadi))
+    else:
+        c.execute("""
+            INSERT INTO mesaj_tepkiler (mesaj_id, kadi, emoji)
+            VALUES (%s, %s, %s)
+            ON CONFLICT (mesaj_id, kadi) DO UPDATE SET emoji = EXCLUDED.emoji
+        """, (mid, kadi, emoji))
+    c.execute("SELECT kadi, emoji FROM mesaj_tepkiler WHERE mesaj_id=%s", (mid,))
+    guncel_tepkiler = [{"kadi": r[0], "emoji": r[1]} for r in c.fetchall()]
+    conn.commit()
+    conn.close()
+    paket = json.dumps({"tip": "mesaj_tepki_guncellendi", "id": mid, "oda_kodu": oda, "tepkiler": guncel_tepkiler})
+    for istemci, istemci_odasi in list(bagli_istemciler.items()):
+        if istemci_odasi == oda or oda.startswith("ozel_"):
+            try:
+                istemci.send(paket)
+            except Exception:
+                pass
+    return jsonify({"ok": True, "tepkiler": guncel_tepkiler})
 
 @app.route("/api/dosya_yukle", methods=["POST"])
 def dosya_yukle():
