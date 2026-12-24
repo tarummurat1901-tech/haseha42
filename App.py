@@ -649,6 +649,10 @@ def fcm_uyandirma_gonder(hedef_kadilar, arayan_etiket, tur, oda, cagri_id, araya
                 ),
                 token=tok
             )
+            messaging.send(msg)
+        except Exception:
+            pass
+
 def fcm_iptal_gonder(hedef_kadilar, oda):
     if not firebase_admin._apps or not hedef_kadilar:
         return
