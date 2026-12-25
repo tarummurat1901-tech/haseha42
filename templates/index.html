@@ -201,8 +201,7 @@
       <button onclick="aramaBaslat('goruntulu')" style="background:#1565c0; padding:7px 10px; margin:0;" title="Goruntulu Arama">📹</button>
       <button id="btn-oda-sil" onclick="sohbetiSil()" style="background:#c62828; padding:7px 10px; margin:0;" title="Sohbeti Sil">🗑️</button>
     </div>
-
-  </div>
+       </div>
   <div id="mesajlar"></div>
   <div class="alt-yaz">
     <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder('dosya-sec')">
@@ -1754,7 +1753,7 @@ document.addEventListener("visibilitychange", async () => {
     }
     if (aktifOda) {
       const mRes = await fetch(`/api/mesajlar/${aktifOda}?kadi=${encodeURIComponent(aktifKul.kadi)}`);
-      const liste = await res.json();
+      const liste = await mRes.json();
       liste.forEach(mesajCiz);
     }
   }
