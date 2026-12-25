@@ -105,7 +105,10 @@
     .bip-alt-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; font-weight:600; color:#667781; cursor:pointer; padding:4px 0; }
     .bip-alt-item.aktif { color:#00a8e8; }
     .bip-alt-ikon { font-size:20px; line-height:1.1; }
-  </style>
+    #video-izgara.odak-modu { display: flex !important; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 8px; }
+    #video-izgara.odak-modu .video-kart { width: 31% !important; max-width: 120px !important; height: 115px !important; max-height: 115px !important; aspect-ratio: auto !important; margin: 0 !important; flex-shrink: 0; cursor: pointer; transition: all 0.2s ease; }
+    #video-izgara.odak-modu .video-kart.odak-video { order: -1; width: 100% !important; max-width: 100% !important; height: 56dvh !important; max-height: 56dvh !important; border: 2px solid #00a8e8; }
+    </style>
 
   <div id="ana-ekran" class="gizli" style="display:flex; flex-direction:column; height:100dvh; background:#ffffff;">
     <div class="bip-ust">
@@ -310,7 +313,7 @@
     </div>
 
     <div id="video-izgara" style="flex:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; padding:10px 0; overflow-y:auto; align-items:center;">
-      <div style="position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;">
+      <div id="vid-kutu-ben" class="video-kart" ondblclick="videoOdakDegistir(this)" style="position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;">
         <video id="yerel-video" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; transform:scaleX(-1);"></video>
         <div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">Siz</div>
       </div>
@@ -318,10 +321,11 @@
 
     <div id="uzak-sesler" class="gizli"></div>
 
-    <div style="display:flex; justify-content:center; gap:14px; padding:12px; background:rgba(255,255,255,0.1); border-radius:14px;">
-      <button id="btn-mikrofon" onclick="mikrofonAcKapat()" style="width:52px; height:52px; border-radius:50%; margin:0; padding:0; background:#37474f; font-size:20px;" title="Mikrofon">🎤</button>
-      <button id="btn-kamera" onclick="kameraAcKapat()" style="width:52px; height:52px; border-radius:50%; margin:0; padding:0; background:#37474f; font-size:20px;" title="Kamera">📷</button>
-      <button onclick="gorusmeyiBitir(true)" style="width:62px; height:52px; border-radius:26px; margin:0; padding:0; background:#d32f2f; font-size:20px;" title="Kapat">📵</button>
+    <div style="display:flex; justify-content:center; gap:12px; padding:12px; background:rgba(255,255,255,0.1); border-radius:14px;">
+      <button id="btn-mikrofon" onclick="mikrofonAcKapat()" style="width:50px; height:50px; border-radius:50%; margin:0; padding:0; background:#37474f; font-size:20px;" title="Mikrofon">🎤</button>
+      <button id="btn-kamera" onclick="kameraAcKapat()" style="width:50px; height:50px; border-radius:50%; margin:0; padding:0; background:#37474f; font-size:20px;" title="Kamera">📷</button>
+      <button id="btn-kamera-cevir" onclick="kameraYonDegistir()" style="width:50px; height:50px; border-radius:50%; margin:0; padding:0; background:#00897b; font-size:20px;" title="Kamerayı Çevir">🔄</button>
+      <button onclick="gorusmeyiBitir(true)" style="width:60px; height:50px; border-radius:26px; margin:0; padding:0; background:#d32f2f; font-size:20px;" title="Kapat">📵</button>
     </div>
   </div>
 </div>
@@ -1869,21 +1873,24 @@ function zilSesiDurdur() {
   } catch (e) {}
 }
 
+let aktifKameraYon = "user";
 async function medyaHazirla(tur) {
   if (yerelAkis) return yerelAkis;
   yerelAkis = await navigator.mediaDevices.getUserMedia({
     audio: true,
-    video: tur === "goruntulu" ? { facingMode: "user" } : false
+    video: tur === "goruntulu" ? { facingMode: aktifKameraYon } : false
   });
   const yerelVid = document.getElementById("yerel-video");
   if (yerelVid) {
     yerelVid.srcObject = yerelAkis;
+    yerelVid.style.transform = aktifKameraYon === "user" ? "scaleX(-1)" : "none";
     yerelVid.parentElement.style.display = tur === "goruntulu" ? "block" : "none";
   }
   document.getElementById("btn-kamera").style.display = tur === "goruntulu" ? "inline-block" : "none";
+  const btnCevir = document.getElementById("btn-kamera-cevir");
+  if (btnCevir) btnCevir.style.display = tur === "goruntulu" ? "inline-block" : "none";
   return yerelAkis;
 }
-
   function aramaGecmisiKaydet(odaKodu, ad, tur, yon) {
     try {
       const gecmis = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
@@ -1994,6 +2001,8 @@ function peerOlustur(karsiKadi, karsiEtiket) {
       if (!kutu) {
         kutu = document.createElement("div");
         kutu.id = `vid-kutu-${karsiKadi}`;
+        kutu.className = "video-kart";
+        kutu.ondblclick = function() { videoOdakDegistir(this); };
         kutu.style.cssText = "position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;";
         kutu.innerHTML = `<video id="vid-${karsiKadi}" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video><div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">${karsiEtiket || karsiKadi}</div>`;
         document.getElementById("video-izgara").appendChild(kutu);
@@ -2123,6 +2132,68 @@ function kameraAcKapat() {
   }
 }
 
+function videoOdakDegistir(kartEl) {
+  const izgara = document.getElementById("video-izgara");
+  if (!izgara || !kartEl) return;
+  const zatenOdak = kartEl.classList.contains("odak-video");
+  izgara.querySelectorAll(".video-kart").forEach(k => k.classList.remove("odak-video"));
+  if (zatenOdak) {
+    izgara.classList.remove("odak-modu");
+  } else {
+    izgara.classList.add("odak-modu");
+    kartEl.classList.add("odak-video");
+  }
+}
+
+let sonDokunmaZamani = 0;
+let sonDokunulanKart = null;
+document.addEventListener("touchend", (e) => {
+  const kart = e.target.closest("#video-izgara .video-kart");
+  if (!kart) return;
+  const simdi = Date.now();
+  if (sonDokunulanKart === kart && (simdi - sonDokunmaZamani) < 350) {
+    e.preventDefault();
+    videoOdakDegistir(kart);
+    sonDokunmaZamani = 0;
+    sonDokunulanKart = null;
+  } else {
+    sonDokunmaZamani = simdi;
+    sonDokunulanKart = kart;
+  }
+});
+
+async function kameraYonDegistir() {
+  if (!yerelAkis || aktifAramaTur !== "goruntulu") return;
+  try {
+    aktifKameraYon = (aktifKameraYon === "user") ? "environment" : "user";
+    const yeniAkis = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: { facingMode: aktifKameraYon }
+    });
+    const yeniVideoTrack = yeniAkis.getVideoTracks()[0];
+    if (!yeniVideoTrack) return;
+
+    const eskiVideoTrack = yerelAkis.getVideoTracks()[0];
+    if (eskiVideoTrack) {
+      yerelAkis.removeTrack(eskiVideoTrack);
+      eskiVideoTrack.stop();
+    }
+    yerelAkis.addTrack(yeniVideoTrack);
+
+    const yerelVid = document.getElementById("yerel-video");
+    if (yerelVid) {
+      yerelVid.srcObject = yerelAkis;
+      yerelVid.style.transform = aktifKameraYon === "user" ? "scaleX(-1)" : "none";
+    }
+
+    Object.values(peerMap).forEach(pc => {
+      const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
+      if (sender) sender.replaceTrack(yeniVideoTrack).catch(() => {});
+    });
+  } catch (e) {
+    alert("Kamera yönü değiştirilemedi: " + e.message);
+  }
+}
 function gorusmeyeKisiEkleAc() {
   const liste = document.getElementById("davet-kisi-listesi");
   liste.innerHTML = "";
