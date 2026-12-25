@@ -1183,7 +1183,7 @@ document.addEventListener("click", (e) => {
   if (bar && !bar.classList.contains("gizli") && !bar.contains(e.target) && !e.target.closest(".balon")) {
     emojiBarKapat();
   }
-  if (cokluSecimModu && !e.target.closest(".balon") && !e.target.closest("#coklu-islem-bar") && !e.target.closest("#emoji-tepki-bar") && !e.target.closest(".modal")) {
+  if (cokluSecimModu && !e.target.closest(".balon") && !e.target.closest(".mesaj-secim-kutusu") && !e.target.closest("#coklu-islem-bar") && !e.target.closest("#emoji-tepki-bar") && !e.target.closest(".modal")) {
     cokluSecimKapat();
   }
 });
