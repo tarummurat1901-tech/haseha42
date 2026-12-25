@@ -105,9 +105,10 @@
     .bip-alt-item { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; font-size:11px; font-weight:600; color:#667781; cursor:pointer; padding:4px 0; }
     .bip-alt-item.aktif { color:#00a8e8; }
     .bip-alt-ikon { font-size:20px; line-height:1.1; }
+    #video-izgara .video-kart { aspect-ratio: 3/4; max-height: 42dvh; margin: auto; width: 100%; cursor: pointer; }
     #video-izgara.odak-modu { display: flex !important; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 8px; }
-    #video-izgara.odak-modu .video-kart { width: 31% !important; max-width: 120px !important; height: 115px !important; max-height: 115px !important; aspect-ratio: auto !important; margin: 0 !important; flex-shrink: 0; cursor: pointer; transition: all 0.2s ease; }
-    #video-izgara.odak-modu .video-kart.odak-video { order: -1; width: 100% !important; max-width: 100% !important; height: 56dvh !important; max-height: 56dvh !important; border: 2px solid #00a8e8; }
+    #video-izgara.odak-modu .video-kart { width: 30% !important; max-width: 110px !important; height: 110px !important; max-height: 110px !important; aspect-ratio: auto !important; margin: 0 !important; flex-shrink: 0; }
+    #video-izgara.odak-modu .video-kart.odak-video { order: -1; width: 100% !important; max-width: 100% !important; height: 58dvh !important; max-height: 58dvh !important; aspect-ratio: auto !important; border: 2px solid #00a884; }
     </style>
 
   <div id="ana-ekran" class="gizli" style="display:flex; flex-direction:column; height:100dvh; background:#ffffff;">
@@ -312,7 +313,7 @@
     </div>
 
     <div id="video-izgara" style="flex:1; display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:8px; padding:10px 0; overflow-y:auto; align-items:center;">
-      <div id="vid-kutu-ben" class="video-kart" ondblclick="videoOdakDegistir(this)" style="position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;">
+          <div id="vid-kutu-ben" class="video-kart" ondblclick="videoOdakDegistir(this)" style="position:relative; background:#222; border-radius:12px; overflow:hidden;">
         <video id="yerel-video" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; transform:scaleX(-1);"></video>
         <div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">Siz</div>
       </div>
@@ -2002,7 +2003,7 @@ function peerOlustur(karsiKadi, karsiEtiket) {
         kutu.id = `vid-kutu-${karsiKadi}`;
         kutu.className = "video-kart";
         kutu.ondblclick = function() { videoOdakDegistir(this); };
-        kutu.style.cssText = "position:relative; background:#222; border-radius:12px; overflow:hidden; aspect-ratio:3/4; max-height:42dvh; margin:auto; width:100%;";
+        kutu.style.cssText = "position:relative; background:#222; border-radius:12px; overflow:hidden;";
         kutu.innerHTML = `<video id="vid-${karsiKadi}" autoplay playsinline style="width:100%; height:100%; object-fit:cover;"></video><div style="position:absolute; bottom:6px; left:8px; background:rgba(0,0,0,0.6); padding:2px 8px; border-radius:6px; font-size:12px;">${karsiEtiket || karsiKadi}</div>`;
         document.getElementById("video-izgara").appendChild(kutu);
       }
@@ -2163,31 +2164,48 @@ document.addEventListener("touchend", (e) => {
 
 async function kameraYonDegistir() {
   if (!yerelAkis || aktifAramaTur !== "goruntulu") return;
+  const hedefYon = (aktifKameraYon === "user") ? "environment" : "user";
   try {
-    aktifKameraYon = (aktifKameraYon === "user") ? "environment" : "user";
-    const yeniAkis = await navigator.mediaDevices.getUserMedia({
-      audio: false,
-      video: { facingMode: aktifKameraYon }
-    });
-    const yeniVideoTrack = yeniAkis.getVideoTracks()[0];
-    if (!yeniVideoTrack) return;
-
     const eskiVideoTrack = yerelAkis.getVideoTracks()[0];
     if (eskiVideoTrack) {
       yerelAkis.removeTrack(eskiVideoTrack);
       eskiVideoTrack.stop();
     }
+
+    let yeniAkis = null;
+    try {
+      yeniAkis = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { exact: hedefYon } }
+      });
+    } catch (err) {
+      yeniAkis = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: hedefYon }
+      });
+    }
+
+    const yeniVideoTrack = yeniAkis.getVideoTracks()[0];
+    if (!yeniVideoTrack) return;
+
+    aktifKameraYon = hedefYon;
     yerelAkis.addTrack(yeniVideoTrack);
 
     const yerelVid = document.getElementById("yerel-video");
     if (yerelVid) {
+      yerelVid.srcObject = null;
       yerelVid.srcObject = yerelAkis;
       yerelVid.style.transform = aktifKameraYon === "user" ? "scaleX(-1)" : "none";
+      yerelVid.play().catch(() => {});
     }
 
     Object.values(peerMap).forEach(pc => {
       const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
-      if (sender) sender.replaceTrack(yeniVideoTrack).catch(() => {});
+      if (sender) {
+        sender.replaceTrack(yeniVideoTrack).catch(() => {});
+      } else {
+        pc.addTrack(yeniVideoTrack, yerelAkis);
+      }
     });
   } catch (e) {
     alert("Kamera yönü değiştirilemedi: " + e.message);
