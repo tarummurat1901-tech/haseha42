@@ -192,7 +192,7 @@ def profil_guncelle():
 
 @app.route("/api/veriler", methods=["GET"])
 def veriler():
-        kadi = request.args.get("kadi", "").strip().lower()
+    kadi = request.args.get("kadi", "").strip().lower()
     if "aktif_kullanici_zaman" not in globals():
         globals()["aktif_kullanici_zaman"] = {}
     if kadi:
@@ -220,7 +220,7 @@ def veriler():
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
 
-        conn.close()
+    conn.close()
     simdi_ts = datetime.now().timestamp()
     aktif_map = globals().get("aktif_kullanici_zaman", {})
     aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 120]
@@ -506,7 +506,7 @@ def websocket_baglanti(ws):
             ham = ws.receive()
             if not ham:
                 break
-                        veri = json.loads(ham)
+            veri = json.loads(ham)
             ws_kadi = (veri.get("kadi") or veri.get("arayan_kadi") or veri.get("gonderen_kadi") or "").strip().lower()
             if ws_kadi:
                 globals().setdefault("aktif_kullanici_zaman", {})[ws_kadi] = datetime.now().timestamp()
