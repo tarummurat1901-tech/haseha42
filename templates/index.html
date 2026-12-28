@@ -698,26 +698,78 @@ async function anaEkraniAc(geriGeldi = false) {
       }
         }
 
-    if (!window.__canliVeriTimer) {
-      window.__canliVeriTimer = setInterval(async () => {
-        if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
-        try {
-          const r = await fetch(`/api/veriler?kadi=${encodeURIComponent(aktifKul.kadi)}&_t=${Date.now()}`, { cache: "no-store" });
-          if (r.ok) {
-            tumVeri = await r.json();
-            const anaEkran = document.getElementById("ana-ekran");
-            if (anaEkran && !anaEkran.classList.contains("gizli") && !window.__aramaSecimModu) {
-              if (aktifAltSekme !== "aramalar") {
-                const aramaKutusu = document.getElementById("bip-arama-kutusu");
-                if (!aramaKutusu || !aramaKutusu.value.trim()) {
-                  sekmeSec(aktifUstFiltre || "odalar", true);
-                }
+       window.__canliVeriCek = async function() {
+      if (document.hidden) return;
+      if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
+      try {
+        const r = await fetch(`/api/veriler?kadi=${encodeURIComponent(aktifKul.kadi)}&_t=${Date.now()}`, { cache: "no-store" });
+        if (r.ok) {
+          tumVeri = await r.json();
+          const anaEkran = document.getElementById("ana-ekran");
+          if (anaEkran && !anaEkran.classList.contains("gizli") && !window.__aramaSecimModu) {
+            const suankiAlt = (typeof aktifAltSekme !== "undefined") ? aktifAltSekme : "sohbetler";
+            const suankiUst = (typeof aktifUstFiltre !== "undefined") ? aktifUstFiltre : "odalar";
+            if (suankiAlt === "aramalar") {
+              altMenuSec("aramalar");
+            } else {
+              const aramaKutusu = document.getElementById("bip-arama-kutusu");
+              if (!aramaKutusu || !aramaKutusu.value.trim()) {
+                sekmeSec(suankiUst, true);
               }
             }
           }
+        }
+      } catch (e) {}
+    };
+
+    window.__canliVeriDurdur = function() {
+      if (window.__canliVeriTimer) {
+        clearInterval(window.__canliVeriTimer);
+        window.__canliVeriTimer = null;
+      }
+      if (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) {
+        try {
+          if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ tip: "pasif_oldu", kadi: aktifKul.kadi }));
+          }
         } catch (e) {}
-      }, 5000);
+        try {
+          if (navigator.sendBeacon) {
+            navigator.sendBeacon(`/api/pasif-yap?kadi=${encodeURIComponent(aktifKul.kadi)}`);
+          } else {
+            fetch(`/api/pasif-yap?kadi=${encodeURIComponent(aktifKul.kadi)}`, { keepalive: true }).catch(() => {});
+          }
+        } catch (e) {}
+      }
+    };
+
+    window.__canliVeriBaslat = function() {
+      if (document.hidden) return;
+      window.__canliVeriCek();
+      if (!window.__canliVeriTimer) {
+        window.__canliVeriTimer = setInterval(() => {
+          if (document.hidden) {
+            window.__canliVeriDurdur();
+            return;
+          }
+          window.__canliVeriCek();
+        }, 4000);
+      }
+    };
+
+    if (!window.__canliVisibilityBagli) {
+      window.__canliVisibilityBagli = true;
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          window.__canliVeriDurdur();
+        } else {
+          window.__canliVeriBaslat();
+        }
+      });
+      window.addEventListener("pagehide", () => window.__canliVeriDurdur());
+      window.addEventListener("beforeunload", () => window.__canliVeriDurdur());
     }
+    window.__canliVeriBaslat();
 
     let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
 
