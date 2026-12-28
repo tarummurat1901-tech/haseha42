@@ -2063,10 +2063,11 @@ function peerOlustur(karsiKadi, karsiEtiket) {
         gonderen_kadi: aktifKul.kadi, gonderen_etiket: aktifKul.gorunen_ad,
         hedef_kadi: m.kabul_eden_kadi, sdp: teklif
       }));
-    } else if (m.tip === "arama_red") {
-      zilSesiDurdur();
-      alert((m.reddeden_etiket || "Karsi taraf") + " aramayi reddetti.");
-      if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
+          } else if (m.tip === "arama_red") {
+        zilSesiDurdur();
+        const redYazan = m.reddeden_etiket || "Karşı taraf";
+        alert(m.sebep === "mesgul" ? (redYazan + " şu anda meşgul.") : (redYazan + " aramayı reddetti."));
+        gorusmeyiBitir(false);
     } else if (m.tip === "webrtc_teklif") {
       if (!yerelAkis) {
         bekleyenArama = {
@@ -2104,18 +2105,21 @@ function peerOlustur(karsiKadi, karsiEtiket) {
       if (pc && m.aday) {
         try { await pc.addIceCandidate(new RTCIceCandidate(m.aday)); } catch (e) {}
       }
-    } else if (m.tip === "arama_bitti") {
-      zilSesiDurdur();
-      if (m.gonderen_kadi && peerMap[m.gonderen_kadi]) {
-        peerMap[m.gonderen_kadi].close();
-        delete peerMap[m.gonderen_kadi];
-        const vk = document.getElementById(`vid-kutu-${m.gonderen_kadi}`);
-        if (vk) vk.remove();
-        const sk = document.getElementById(`ses-kutu-${m.gonderen_kadi}`);
-        if (sk) sk.remove();
+         } else if (m.tip === "arama_bitti") {
+        zilSesiDurdur();
+        const gKadi = (m.gonderen_kadi || "").toLowerCase();
+        Object.keys(peerMap).forEach(k => {
+          if (!gKadi || k.toLowerCase() === gKadi) {
+            try { peerMap[k].close(); } catch (e) {}
+            delete peerMap[k];
+            const vk = document.getElementById(`vid-kutu-${k}`);
+            if (vk) vk.remove();
+            const sk = document.getElementById(`ses-kutu-${k}`);
+            if (sk) sk.remove();
+          }
+        });
+        if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
       }
-      if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
-    }
   }
 
 function mikrofonAcKapat() {
@@ -2241,29 +2245,38 @@ function gorusmeyeKisiDavetEt(hedefKadi) {
   alert("Davet gonderildi, kisi cevapladiginda gorusmeye eklenecek.");
 }
 
-function gorusmeyiBitir(bildir = true) {
-  zilSesiDurdur();
-  if (bildir && ws && ws.readyState === WebSocket.OPEN) {
-    const hedefler = new Set(Object.keys(peerMap));
-    if (aktifOda && aktifOda.startsWith("ozel_") && typeof aktifKul !== "undefined" && aktifKul) {
-      aktifOda.replace("ozel_", "").split("_").forEach(k => {
-        if (k && k.toLowerCase() !== aktifKul.kadi.toLowerCase()) hedefler.add(k);
-      });
-    }
-    if (hedefler.size === 0) {
-      ws.send(JSON.stringify({
-        tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda,
-        gonderen_kadi: (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "", hedef_kadi: ""
-      }));
-    } else {
-      hedefler.forEach(karsiKadi => {
-        ws.send(JSON.stringify({
-          tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda,
-          gonderen_kadi: (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "", hedef_kadi: karsiKadi
-        }));
-      });
-    }
-  }
+    function gorusmeyiBitir(bildir = true) {
+      zilSesiDurdur();
+      if (bildir) {
+        const hedefler = new Set(Object.keys(peerMap));
+        if (aktifOda && (aktifOda.startsWith("ozel_") || aktifOda.startsWith("sohbet_")) && typeof aktifKul !== "undefined" && aktifKul) {
+          aktifOda.replace(/^(ozel_|sohbet_)/, "").split("_").forEach(k => {
+            if (k && k.toLowerCase() !== aktifKul.kadi.toLowerCase()) hedefler.add(k);
+          });
+        }
+        const gKadi = (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "";
+        if (hedefler.size === 0) {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda, gonderen_kadi: gKadi, hedef_kadi: "" }));
+          }
+          fetch("/api/cagri-sonlandir", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: "" })
+          }).catch(() => {});
+        } else {
+          hedefler.forEach(karsiKadi => {
+            if (ws && ws.readyState === WebSocket.OPEN) {
+              ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda, gonderen_kadi: gKadi, hedef_kadi: karsiKadi }));
+            }
+            fetch("/api/cagri-sonlandir", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: karsiKadi })
+            }).catch(() => {});
+          });
+        }
+      }
 
   Object.keys(peerMap).forEach(k => {
     try { peerMap[k].close(); } catch (e) {}
