@@ -974,7 +974,6 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
       const guvenliAd = gosterilecekAd.replace(/'/g, "\\'");
       alan.innerHTML += `<div class="oge" onclick="odayaGir('${o.oda_kodu}', '${guvenliAd}', ${o.kilitli})"><span>${ikon} ${kilit}<b>${gosterilecekAd}</b></span><span style="color:#8696a0;">›</span></div>`;
     });
-  }
 
   async function rehberdenYeniSohbetAc() {
     let ad = "";
