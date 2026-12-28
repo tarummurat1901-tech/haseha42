@@ -222,7 +222,7 @@ def veriler():
 
     conn.close()
     simdi_ts = datetime.now().timestamp()
-        aktif_map = globals().get("aktif_kullanici_zaman", {})
+    aktif_map = globals().get("aktif_kullanici_zaman", {})
     aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 6]
     return jsonify({"kisiler": kisiler, "odalar": odalar, "aktif_kullanicilar": aktif_listesi})
 
