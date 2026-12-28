@@ -724,20 +724,93 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
     if (listeAlani) listeAlani.classList.remove("gizli");
     if (fabBtn) fabBtn.classList.remove("gizli");
 
-    if (secim === "aramalar") {
-      if (ustSekmeler) ustSekmeler.classList.add("gizli");
-      const gecmis = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
-      listeAlani.innerHTML = "";
-      if (gecmis.length === 0) {      if (secim === "aramalar") {
+          if (secim === "aramalar") {
         if (ustSekmeler) ustSekmeler.classList.add("gizli");
         const gecmis = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
         listeAlani.innerHTML = "";
         if (gecmis.length === 0) {
           listeAlani.innerHTML = `<div style="text-align:center; color:#8696a0; padding:48px 20px; font-size:14px;">Henüz sesli veya görüntülü arama kaydı yok.<br><br>Sağ alttaki <b>+</b> butonuna basıp rehberden kişiyi seçerek hemen başlayabilirsiniz.</div>`;
         } else {
+          if (!window.__aramaSecimModu) window.__aramaSecimModu = false;
+          if (!window.__seciliAramaIndeksleri) window.__seciliAramaIndeksleri = new Set();
+
+          window.__aramaSecimGuncelle = function() {
+            const bar = document.getElementById("arama-secim-cubugu");
+            const sayiEl = document.getElementById("arama-secim-sayisi");
+            const cbList = document.querySelectorAll(".arama-tekil-cb");
+            const grupCbList = document.querySelectorAll(".arama-grup-cb");
+            if (bar) bar.style.display = window.__aramaSecimModu ? "flex" : "none";
+            cbList.forEach(cb => {
+              cb.style.display = window.__aramaSecimModu ? "inline-block" : "none";
+              cb.checked = window.__seciliAramaIndeksleri.has(Number(cb.dataset.idx));
+            });
+            grupCbList.forEach(gcb => {
+              gcb.style.display = window.__aramaSecimModu ? "inline-block" : "none";
+              const idler = (gcb.dataset.idler || "").split(",").filter(Boolean).map(Number);
+              gcb.checked = idler.length > 0 && idler.every(id => window.__seciliAramaIndeksleri.has(id));
+            });
+            if (sayiEl) sayiEl.textContent = window.__seciliAramaIndeksleri.size + " seçildi";
+          };
+
+          window.__aramaSecimModuAc = function(ilkIdler) {
+            window.__aramaSecimModu = true;
+            if (Array.isArray(ilkIdler)) {
+              ilkIdler.forEach(id => window.__seciliAramaIndeksleri.add(Number(id)));
+            }
+            window.__aramaSecimGuncelle();
+          };
+
+          window.__aramaSecimIptal = function() {
+            window.__aramaSecimModu = false;
+            window.__seciliAramaIndeksleri.clear();
+            window.__aramaSecimGuncelle();
+          };
+
+          window.__aramaTumunuSec = function() {
+            const mevcut = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
+            if (window.__seciliAramaIndeksleri.size === mevcut.length) {
+              window.__seciliAramaIndeksleri.clear();
+            } else {
+              mevcut.forEach((_, i) => window.__seciliAramaIndeksleri.add(i));
+            }
+            window.__aramaSecimGuncelle();
+          };
+
+          window.__aramaSecilenleriSil = function() {
+            if (window.__seciliAramaIndeksleri.size === 0) return;
+            if (!confirm(window.__seciliAramaIndeksleri.size + " arama kaydı silinsin mi?")) return;
+            const mevcut = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
+            const kalan = mevcut.filter((_, i) => !window.__seciliAramaIndeksleri.has(i));
+            localStorage.setItem("haseha_arama_gecmisi", JSON.stringify(kalan));
+            window.__aramaSecimModu = false;
+            window.__seciliAramaIndeksleri.clear();
+            altMenuSec("aramalar");
+          };
+
+          window.__aramaBasiliTutBaslat = function(idler) {
+            clearTimeout(window.__aramaBasiliTimer);
+            window.__aramaBasiliTimer = setTimeout(() => {
+              window.__aramaSecimModuAc(idler);
+            }, 500);
+          };
+
+          window.__aramaBasiliTutBitir = function() {
+            clearTimeout(window.__aramaBasiliTimer);
+          };
+
+          listeAlani.innerHTML += `
+            <div id="arama-secim-cubugu" style="display:none; justify-content:space-between; align-items:center; padding:10px 14px; background:#008069; color:#fff; position:sticky; top:0; z-index:20;">
+              <span id="arama-secim-sayisi" style="font-weight:bold; font-size:14px;">0 seçildi</span>
+              <div style="display:flex; gap:8px;">
+                <button onclick="window.__aramaTumunuSec()" style="background:rgba(255,255,255,0.2); color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:12px; cursor:pointer;">Tümü</button>
+                <button onclick="window.__aramaSecilenleriSil()" style="background:#d32f2f; color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:bold; cursor:pointer;">Sil</button>
+                <button onclick="window.__aramaSecimIptal()" style="background:rgba(0,0,0,0.25); color:#fff; border:none; border-radius:6px; padding:6px 10px; font-size:12px; cursor:pointer;">İptal</button>
+              </div>
+            </div>`;
+
           const gruplar = [];
           const grupMap = {};
-          gecmis.forEach(g => {
+          gecmis.forEach((g, orijinalIdx) => {
             const gosterAd = rehberIsmiGetir(g.oda_kodu, g.ad || "Bilinmeyen");
             const anahtar = (g.oda_kodu || gosterAd).toLowerCase();
             if (!grupMap[anahtar]) {
@@ -749,32 +822,46 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
               };
               gruplar.push(grupMap[anahtar]);
             }
-            grupMap[anahtar].kayitlar.push(g);
+            grupMap[anahtar].kayitlar.push({ veri: g, idx: orijinalIdx });
           });
 
           gruplar.forEach((grp, idx) => {
-            const son = grp.kayitlar[0];
+            const son = grp.kayitlar[0].veri;
             const guvenliAd = String(grp.ad).replace(/'/g, "\\'");
             const detayId = "arama-detay-" + idx;
             const okId = "arama-ok-" + idx;
+            const grupIdler = grp.kayitlar.map(x => x.idx).join(",");
 
             let detaySatirlari = "";
-            grp.kayitlar.forEach(k => {
+            grp.kayitlar.forEach(item => {
+              const k = item.veri;
               const ikon = k.tur === "goruntulu" ? "📹" : "📞";
               const turYazi = k.tur === "goruntulu" ? "Görüntülü Arama" : "Sesli Arama";
               detaySatirlari += `
-                <div onclick="event.stopPropagation(); odayaGir('${k.oda_kodu}', '${guvenliAd}', false)" style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-top:1px solid #e9edef; font-size:13px; cursor:pointer;">
-                  <span>${ikon} <b>${turYazi}</b></span>
+                <div onclick="event.stopPropagation(); if(window.__aramaSecimModu){ if(window.__seciliAramaIndeksleri.has(${item.idx})) window.__seciliAramaIndeksleri.delete(${item.idx}); else window.__seciliAramaIndeksleri.add(${item.idx}); window.__aramaSecimGuncelle(); } else { odayaGir('${k.oda_kodu}', '${guvenliAd}', false); }" style="display:flex; justify-content:space-between; align-items:center; padding:8px 12px; border-top:1px solid #e9edef; font-size:13px; cursor:pointer;">
+                  <span style="display:flex; align-items:center; gap:8px;">
+                    <input type="checkbox" class="arama-tekil-cb" data-idx="${item.idx}" onclick="event.stopPropagation(); if(this.checked) window.__seciliAramaIndeksleri.add(${item.idx}); else window.__seciliAramaIndeksleri.delete(${item.idx}); window.__aramaSecimGuncelle();" style="display:none; width:17px; height:17px; accent-color:#00a884;" />
+                    <span>${ikon} <b>${turYazi}</b></span>
+                  </span>
                   <span style="color:#667781; font-size:12px;">${k.tarih || ""}</span>
                 </div>`;
             });
 
             listeAlani.innerHTML += `
-              <div style="border-bottom:1px solid #e9edef; background:#fff;">
+              <div style="border-bottom:1px solid #e9edef; background:#fff; user-select:none; -webkit-user-select:none;"
+                   ontouchstart="window.__aramaBasiliTutBaslat([${grupIdler}])"
+                   ontouchend="window.__aramaBasiliTutBitir()"
+                   ontouchmove="window.__aramaBasiliTutBitir()"
+                   onmousedown="window.__aramaBasiliTutBaslat([${grupIdler}])"
+                   onmouseup="window.__aramaBasiliTutBitir()"
+                   onmouseleave="window.__aramaBasiliTutBitir()">
                 <div class="oge" style="border-bottom:none;" onclick="const d=document.getElementById('${detayId}'); const o=document.getElementById('${okId}'); const acik=d.style.display==='block'; d.style.display=acik?'none':'block'; o.textContent=acik?'▼':'▲';">
-                  <span>
-                    ${son.tur === 'goruntulu' ? '📹' : '📞'} <b>${grp.ad}</b> <span style="color:#667781; font-size:12px;">(${grp.kayitlar.length})</span> <span id="${okId}" style="font-size:11px; color:#8696a0; margin-left:4px;">▼</span><br>
-                    <small style="color:#667781;">Son: ${son.tarih || ''}</small>
+                  <span style="display:flex; align-items:center; gap:10px;">
+                    <input type="checkbox" class="arama-grup-cb" data-idler="${grupIdler}" onclick="event.stopPropagation(); const idler=[${grupIdler}]; if(this.checked) idler.forEach(i=>window.__seciliAramaIndeksleri.add(i)); else idler.forEach(i=>window.__seciliAramaIndeksleri.delete(i)); window.__aramaSecimGuncelle();" style="display:none; width:18px; height:18px; accent-color:#00a884;" />
+                    <span>
+                      ${son.tur === 'goruntulu' ? '📹' : '📞'} <b>${grp.ad}</b> <span style="color:#667781; font-size:12px;">(${grp.kayitlar.length})</span> <span id="${okId}" style="font-size:11px; color:#8696a0; margin-left:4px;">▼</span><br>
+                      <small style="color:#667781;">Son: ${son.tarih || ''}</small>
+                    </span>
                   </span>
                   <span onclick="event.stopPropagation(); odayaGir('${grp.oda_kodu}', '${guvenliAd}', false)" style="color:#00a884; font-weight:bold; padding:6px 10px;">Ara ›</span>
                 </div>
@@ -783,19 +870,11 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
                 </div>
               </div>`;
           });
+          window.__aramaSecimGuncelle();
         }
         return;
       }
 
-        listeAlani.innerHTML = `<div style="text-align:center; color:#8696a0; padding:48px 20px; font-size:14px;">Henüz sesli veya görüntülü arama kaydı yok.<br><br>Sağ alttaki <b>+</b> butonuna basıp rehberden kişiyi seçerek hemen başlayabilirsiniz.</div>`;
-      } else {
-        gecmis.forEach(g => {
-          listeAlani.innerHTML += `<div class="oge" onclick="odayaGir('${g.oda_kodu}', '${g.ad}', false)"><span>${g.tur === 'goruntulu' ? '📹' : '📞'} <b>${g.ad}</b><br><small style="color:#667781;">${g.tarih || ''}</small></span><span style="color:#00a8e8; font-weight:bold;">Ara ›</span></div>`;
-        });
-      }
-     }
-     }
-  
   function rehberIsmiGetir(odaKodu, varsayilanAd) {
     const kayitli = localStorage.getItem("haseha_rehber_ad_" + odaKodu);
     return (kayitli && kayitli.trim()) ? kayitli.trim() : varsayilanAd;
