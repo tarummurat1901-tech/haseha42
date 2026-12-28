@@ -2242,13 +2242,27 @@ function gorusmeyeKisiDavetEt(hedefKadi) {
 function gorusmeyiBitir(bildir = true) {
   zilSesiDurdur();
   if (bildir && ws && ws.readyState === WebSocket.OPEN) {
-    Object.keys(peerMap).forEach(karsiKadi => {
+    const hedefler = new Set(Object.keys(peerMap));
+    if (aktifOda && aktifOda.startsWith("ozel_") && typeof aktifKul !== "undefined" && aktifKul) {
+      aktifOda.replace("ozel_", "").split("_").forEach(k => {
+        if (k && k.toLowerCase() !== aktifKul.kadi.toLowerCase()) hedefler.add(k);
+      });
+    }
+    if (hedefler.size === 0) {
       ws.send(JSON.stringify({
-        tip: "arama_bitti", cagri_id: aktifAramaId,
-        gonderen_kadi: aktifKul.kadi, hedef_kadi: karsiKadi
+        tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda,
+        gonderen_kadi: (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "", hedef_kadi: ""
       }));
-    });
+    } else {
+      hedefler.forEach(karsiKadi => {
+        ws.send(JSON.stringify({
+          tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda,
+          gonderen_kadi: (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "", hedef_kadi: karsiKadi
+        }));
+      });
+    }
   }
+
   Object.keys(peerMap).forEach(k => {
     try { peerMap[k].close(); } catch (e) {}
     delete peerMap[k];
