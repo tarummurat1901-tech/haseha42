@@ -675,8 +675,29 @@ async function anaEkraniAc(geriGeldi = false) {
     const hedefAd = params.get("ad") || "Sohbet";
     history.replaceState({}, "", "/");
     odayaGir(hedefOda, hedefAd, false);
-  }
-}
+       }
+      if (!window.__canliVeriTimer) {
+        window.__canliVeriTimer = setInterval(async () => {
+          if (!aktifKul || !aktifKul.kadi) return;
+          try {
+            const r = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
+            if (r.ok) {
+              tumVeri = await r.json();
+              const anaEkran = document.getElementById("ana-ekran");
+              if (anaEkran && !anaEkran.classList.contains("gizli") && !window.__aramaSecimModu) {
+                if (aktifAltSekme === "sohbetler") {
+                  const aramaKutusu = document.getElementById("bip-arama-kutusu");
+                  if (!aramaKutusu || !aramaKutusu.value.trim()) {
+                    sekmeSec(aktifUstFiltre || "odalar", true);
+                  }
+                }
+              }
+            }
+          } catch (e) {}
+        }, 5000);
+      }
+    }
+
 
 let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
 
