@@ -872,8 +872,10 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
           });
           window.__aramaSecimGuncelle();
             }
-        return;
+               return;
       }
+      if (ustSekmeler) ustSekmeler.classList.remove("gizli");
+      sekmeSec(aktifUstFiltre || "odalar");
     }
 
     function rehberIsmiGetir(odaKodu, varsayilanAd) {
