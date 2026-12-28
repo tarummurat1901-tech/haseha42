@@ -192,8 +192,13 @@ def profil_guncelle():
 
 @app.route("/api/veriler", methods=["GET"])
 def veriler():
-    kadi = request.args.get("kadi", "").strip().lower()
+        kadi = request.args.get("kadi", "").strip().lower()
+    if "aktif_kullanici_zaman" not in globals():
+        globals()["aktif_kullanici_zaman"] = {}
+    if kadi:
+        globals()["aktif_kullanici_zaman"][kadi] = datetime.now().timestamp()
     conn = db_baglan()
+
     c = conn.cursor()
     c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
     tum_kul = c.fetchall()
@@ -215,8 +220,11 @@ def veriler():
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
 
-    conn.close()
-    return jsonify({"kisiler": kisiler, "odalar": odalar})
+        conn.close()
+    simdi_ts = datetime.now().timestamp()
+    aktif_map = globals().get("aktif_kullanici_zaman", {})
+    aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 120]
+    return jsonify({"kisiler": kisiler, "odalar": odalar, "aktif_kullanicilar": aktif_listesi})
 
 @app.route("/api/oda_olustur", methods=["POST"])
 def oda_olustur():
@@ -498,8 +506,12 @@ def websocket_baglanti(ws):
             ham = ws.receive()
             if not ham:
                 break
-            veri = json.loads(ham)
+                        veri = json.loads(ham)
+            ws_kadi = (veri.get("kadi") or veri.get("arayan_kadi") or veri.get("gonderen_kadi") or "").strip().lower()
+            if ws_kadi:
+                globals().setdefault("aktif_kullanici_zaman", {})[ws_kadi] = datetime.now().timestamp()
             if veri.get("tip") == "katil":
+
                 oda_kodu = veri.get("oda_kodu")
                 bagli_istemciler[ws] = oda_kodu
                 if oda_kodu in aktif_cagrilar:
