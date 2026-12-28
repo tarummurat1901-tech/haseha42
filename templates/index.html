@@ -463,10 +463,12 @@ window.addEventListener("load", () => {
 let ws = null;
 function wsBaglan() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-  ws = new WebSocket(`${proto}//${location.host}/ws`);
-  ws.onopen = () => {
-    if (aktifOda) ws.send(JSON.stringify({tip: "katil", oda_kodu: aktifOda}));
+   const soket = new WebSocket(`${proto}//${location.host}/ws`);
+  ws = soket;
+  soket.onopen = () => {
+    if (aktifOda && soket.readyState === WebSocket.OPEN) soket.send(JSON.stringify({tip: "katil", oda_kodu: aktifOda}));
   };
+
   ws.onmessage = (e) => {
     const m = JSON.parse(e.data);
           if (["arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"].includes(m.tip)) {
