@@ -871,11 +871,12 @@ let rehberKisileri = JSON.parse(localStorage.getItem("kayitli_rehber") || "[]");
               </div>`;
           });
           window.__aramaSecimGuncelle();
-        }
+            }
         return;
       }
+    }
 
-  function rehberIsmiGetir(odaKodu, varsayilanAd) {
+    function rehberIsmiGetir(odaKodu, varsayilanAd) {
     const kayitli = localStorage.getItem("haseha_rehber_ad_" + odaKodu);
     return (kayitli && kayitli.trim()) ? kayitli.trim() : varsayilanAd;
   }
