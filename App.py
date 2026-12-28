@@ -506,7 +506,7 @@ def websocket_baglanti(ws):
             ham = ws.receive()
             if not ham:
                 break
-                        veri = json.loads(ham)
+            veri = json.loads(ham)
             ws_kadi = (veri.get("kadi") or veri.get("arayan_kadi") or veri.get("gonderen_kadi") or "").strip().lower()
             if ws_kadi:
                 globals().setdefault("ws_kullanici_map", {})[ws] = ws_kadi
@@ -521,10 +521,10 @@ def websocket_baglanti(ws):
                             ws.send(json.dumps(cagri_bilgi["paket"]))
                         except Exception:
                             pass
-                    else:
-    aktif_map = globals().get("aktif_kullanici_zaman", {})
-    aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 10]
-    return jsonify({"kisiler": kisiler, "odalar": odalar, "aktif_kullanicilar": aktif_listesi})
+                                        else:
+                        aktif_cagrilar.pop(oda_kodu, None)
+            elif veri.get("tip") == "mesaj":
+
                 oda = veri["oda_kodu"]
                 kadi = veri["kadi"]
                 etiket = veri["etiket"]
@@ -608,8 +608,11 @@ def websocket_baglanti(ws):
                     cagri_id = veri.get("cagri_id", "")
                     push_arama_bildirimi_at(oda, arayan_kadi, arayan_etiket, tur, cagri_id, hedef_kadi)
 
-        finally:
+    finally:
         bagli_istemciler.pop(ws, None)
+        kapanan_kadi = globals().get("ws_kullanici_map", {}).pop(ws, None)
+        if kapanan_kadi:
+            globals().get("aktif_kullanici_zaman", {}).pop(kapanan_kadi, None)
         kapanan_kadi = globals().get("ws_kullanici_map", {}).pop(ws, None)
         if kapanan_kadi:
             globals().get("aktif_kullanici_zaman", {}).pop(kapanan_kadi, None)
