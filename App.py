@@ -222,9 +222,17 @@ def veriler():
 
     conn.close()
     simdi_ts = datetime.now().timestamp()
-    aktif_map = globals().get("aktif_kullanici_zaman", {})
-    aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 120]
+        aktif_map = globals().get("aktif_kullanici_zaman", {})
+    aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 6]
     return jsonify({"kisiler": kisiler, "odalar": odalar, "aktif_kullanicilar": aktif_listesi})
+
+
+@app.route("/api/pasif-yap", methods=["GET", "POST"])
+def pasif_yap():
+    kadi = (request.args.get("kadi") or "").strip().lower()
+    if kadi:
+        globals().get("aktif_kullanici_zaman", {}).pop(kadi, None)
+    return jsonify({"ok": True})
 
 @app.route("/api/oda_olustur", methods=["POST"])
 def oda_olustur():
@@ -508,10 +516,15 @@ def websocket_baglanti(ws):
                 break
             veri = json.loads(ham)
             ws_kadi = (veri.get("kadi") or veri.get("arayan_kadi") or veri.get("gonderen_kadi") or "").strip().lower()
+            if veri.get("tip") == "pasif_oldu":
+                if ws_kadi:
+                    globals().get("aktif_kullanici_zaman", {}).pop(ws_kadi, None)
+                continue
             if ws_kadi:
                 globals().setdefault("ws_kullanici_map", {})[ws] = ws_kadi
                 globals().setdefault("aktif_kullanici_zaman", {})[ws_kadi] = datetime.now().timestamp()
             if veri.get("tip") == "katil":
+
                 oda_kodu = veri.get("oda_kodu")
                 bagli_istemciler[ws] = oda_kodu
                 if oda_kodu in aktif_cagrilar:
