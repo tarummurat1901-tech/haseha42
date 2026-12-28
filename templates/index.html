@@ -668,14 +668,7 @@ async function anaEkraniAc(geriGeldi = false) {
   document.getElementById("ust-kimlik").innerText = aktifKul.gorunen_ad + unvanYazi;
   const res = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
   tumVeri = await res.json();
-  sekmeSec("odalar", true);
-      const params = new URLSearchParams(location.search);
-  if (params.get("oda")) {
-    const hedefOda = params.get("oda");
-    const hedefAd = params.get("ad") || "Sohbet";
-    history.replaceState({}, "", "/");
-    odayaGir(hedefOda, hedefAd, false);
-       }
+        sekmeSec("odalar", true);
       if (!window.__canliVeriTimer) {
         window.__canliVeriTimer = setInterval(async () => {
           if (!aktifKul || !aktifKul.kadi) return;
@@ -695,6 +688,13 @@ async function anaEkraniAc(geriGeldi = false) {
             }
           } catch (e) {}
         }, 5000);
+      }
+      const params = new URLSearchParams(location.search);
+      if (params.get("oda")) {
+        const hedefOda = params.get("oda");
+        const hedefAd = params.get("ad") || "Sohbet";
+        history.replaceState({}, "", "/");
+        odayaGir(hedefOda, hedefAd, false);
       }
     }
 
