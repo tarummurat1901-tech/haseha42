@@ -2041,11 +2041,14 @@ function peerOlustur(karsiKadi, karsiEtiket) {
       if (m.arayan_kadi === aktifKul.kadi) return;
       if (m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.includes(aktifKul.kadi)) return;
       if (aktifAramaId && aktifAramaId === m.cagri_id) return;
-      bekleyenArama = m;
-      document.getElementById("gelen-arama-tur").innerText = m.tur === "goruntulu" ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Araması";
-      document.getElementById("gelen-arama-kim").innerText = m.arayan_etiket || m.arayan_kadi;
-      document.getElementById("modal-gelen-arama").classList.remove("gizli");
-      zilSesiBaslat();
+            bekleyenArama = m;
+      const androidUygulamasiMi = !!(window.AndroidKoprusu || /; wv\)/i.test(navigator.userAgent));
+      if (!androidUygulamasiMi) {
+        document.getElementById("gelen-arama-tur").innerText = m.tur === "goruntulu" ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Araması";
+        document.getElementById("gelen-arama-kim").innerText = m.arayan_etiket || m.arayan_kadi;
+        document.getElementById("modal-gelen-arama").classList.remove("gizli");
+        zilSesiBaslat();
+      }
     } else if (m.tip === "arama_kabul") {
       zilSesiDurdur();
       if (m.tur) aktifAramaTur = m.tur;
@@ -2071,10 +2074,13 @@ function peerOlustur(karsiKadi, karsiEtiket) {
           tur: m.tur || "goruntulu",
           oda_kodu: m.oda_kodu || aktifOda
         };
+              const androidUygulamasiMi = !!(window.AndroidKoprusu || /; wv\)/i.test(navigator.userAgent));
+      if (!androidUygulamasiMi) {
         document.getElementById("gelen-arama-tur").innerText = (bekleyenArama.tur === "goruntulu") ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Araması";
         document.getElementById("gelen-arama-kim").innerText = bekleyenArama.arayan_etiket;
         document.getElementById("modal-gelen-arama").classList.remove("gizli");
         zilSesiBaslat();
+      }
         return;
       }
       zilSesiDurdur();
