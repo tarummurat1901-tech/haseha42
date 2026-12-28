@@ -521,7 +521,7 @@ def websocket_baglanti(ws):
                             ws.send(json.dumps(cagri_bilgi["paket"]))
                         except Exception:
                             pass
-                                        else:
+                    else:
                         aktif_cagrilar.pop(oda_kodu, None)
             elif veri.get("tip") == "mesaj":
 
