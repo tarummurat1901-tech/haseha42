@@ -625,27 +625,32 @@ function cikisYap() {
 }
 
 let tumVeri = {odalar: [], kisiler: []};
-window.addEventListener("popstate", () => {
+window.androidGeriTusu = function() {
   const modalOda = document.getElementById("modal-oda");
   const modalAyar = document.getElementById("modal-ayar");
-  if (!modalOda.classList.contains("gizli")) {
+  if (modalOda && !modalOda.classList.contains("gizli")) {
     modalOda.classList.add("gizli");
-    return;
+    return "kal";
   }
-  if (!modalAyar.classList.contains("gizli")) {
+  if (modalAyar && !modalAyar.classList.contains("gizli")) {
     modalAyar.classList.add("gizli");
-    return;
+    return "kal";
   }
   if (aktifOda) {
     aktifOda = null;
     anaEkraniAc(true);
-    return;
+    return "kal";
   }
-  if (document.getElementById("tab-kisiler").classList.contains("aktif")) {
+  const tabOdalar = document.getElementById("tab-odalar");
+  if (tabOdalar && !tabOdalar.classList.contains("aktif")) {
     sekmeSec("odalar", true);
+    return "kal";
   }
+  return "cik";
+};
+window.addEventListener("popstate", () => {
+  window.androidGeriTusu();
 });
-
 async function anaEkraniAc(geriGeldi = false) {
   if (!geriGeldi) history.pushState({sayfa: "ana"}, "");
   if ("Notification" in window && Notification.permission === "default") {
