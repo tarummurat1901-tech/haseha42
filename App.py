@@ -582,7 +582,7 @@ def websocket_baglanti(ws):
                 for istemci, istemci_odasi in list(bagli_istemciler.items()):
                     if istemci == ws:
                         continue
-                    if oda and istemci_odasi != oda:
+                    if tip not in ("arama_istegi", "arama_red", "arama_bitti") and oda and istemci_odasi != oda:
                         continue
                     try:
                         istemci.send(paket)
@@ -827,6 +827,30 @@ def rehber_kontrol():
         "etiket": etiket,
         "oda_kodu": oda_kodu
     })
+@app.route("/api/cagri-sonlandir", methods=["POST"])
+def api_cagri_sonlandir():
+    veri = request.get_json(silent=True) or {}
+    cagri_id = str(veri.get("cagri_id", ""))
+    oda = str(veri.get("oda_kodu", ""))
+    hedef_kadi = str(veri.get("hedef_kadi", "")).strip()
+    reddeden = str(veri.get("reddeden_etiket", "")).strip()
+    if oda:
+        aktif_cagrilar.pop(oda, None)
+    paket = json.dumps({
+        "tip": "arama_red",
+        "cagri_id": cagri_id,
+        "oda_kodu": oda,
+        "hedef_kadi": hedef_kadi,
+        "reddeden_etiket": reddeden or "Karşı taraf"
+    })
+    for istemci in list(bagli_istemciler.keys()):
+        try:
+            istemci.send(paket)
+        except Exception:
+            bagli_istemciler.pop(istemci, None)
+    if hedef_kadi:
+        threading.Thread(target=fcm_iptal_gonder, args=([hedef_kadi], oda), daemon=True).start()
+    return jsonify({"ok": True})
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
