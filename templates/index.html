@@ -1708,10 +1708,17 @@ function mesajCiz(m) {
   const kutu = document.getElementById("mesajlar");
   if (document.getElementById(`msg-${m.id}`)) return;
   const benim = m.kadi === aktifKul.kadi;
-  let ekHtml = "";
+    let ekHtml = "";
   if (m.dosya_yolu) {
     const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_yolu);
-    ekHtml = resimMi ? `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>` : `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
+    const sesMi = /\.(webm|m4a|mp3|ogg|wav)$/i.test(m.dosya_yolu);
+    if (resimMi) {
+      ekHtml = `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>`;
+    } else if (sesMi) {
+      ekHtml = `<div style="margin-top:6px;"><audio controls preload="metadata" src="${m.dosya_yolu}" style="max-width:230px; height:38px;"></audio></div>`;
+    } else {
+      ekHtml = `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
+    }
   }
   let icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline; font-weight:bold;">$1</a>');
   if ((m.icerik || "").startsWith("CANLI_KONUM:")) {
