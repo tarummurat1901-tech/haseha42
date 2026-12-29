@@ -353,9 +353,20 @@
     <button onclick="haritadanKonumGonder('mevcut')" style="background:#128c7e; margin-top:4px;">📍 Mevcut Konumumu Gonder</button>
     <button onclick="haritadanKonumGonder('secili')" style="background:#1565c0; margin-top:6px;">📌 Haritada Secili Konumu Gonder</button>
     <button onclick="canliKonumBaslat()" style="background:#d32f2f; margin-top:6px;">🔴 Canli / Hareketli Konum Paylas</button>
-    <button class="ikincil" onclick="haritaModalKapat()" style="margin-top:6px;">Vazgec</button>
+          <button class="ikincil" onclick="haritaModalKapat()" style="margin-top:6px;">Vazgec</button>
+    </div>
   </div>
-</div>
+
+  <div id="modal-mesaj-sil-onay" class="modal gizli" onclick="if(event.target===this) this.classList.add('gizli');">
+    <div class="kart" style="width:88%; max-width:320px; padding:16px 0 8px 0; border-radius:16px; overflow:hidden;">
+      <div id="mesaj-sil-baslik" style="padding:0 18px 12px 18px; font-size:15px; font-weight:700; color:#111b21; border-bottom:1px solid #e9edef;">Mesaj silinsin mi?</div>
+      <div style="display:flex; flex-direction:column;">
+        <button id="btn-sil-benden" onclick="mesajSilSecimYap('benden')" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 20px; margin:0; border-radius:0; border-bottom:1px solid #f0f2f5; font-size:15px; font-weight:600;">🗑️ Benden sil</button>
+        <button id="btn-sil-herkesten" onclick="mesajSilSecimYap('herkesten')" style="background:#ffffff; color:#d32f2f; text-align:left; padding:14px 20px; margin:0; border-radius:0; border-bottom:1px solid #f0f2f5; font-size:15px; font-weight:600;">🚫 Herkesten sil</button>
+        <button onclick="mesajSilSecimYap('vazgec')" style="background:#ffffff; color:#54656f; text-align:left; padding:14px 20px; margin:0; border-radius:0; font-size:15px; font-weight:600;">✖️ Vazgeç</button>
+      </div>
+    </div>
+  </div>
 
 <div id="modal-canli-izle" class="modal gizli">
   <div class="kart" style="width:100%; max-width:420px; padding:12px;">
@@ -695,6 +706,28 @@ function cikisYap() {
 
 let tumVeri = {odalar: [], kisiler: []};
 window.androidGeriTusu = function() {
+  const modalSil = document.getElementById("modal-mesaj-sil-onay");
+  if (modalSil && !modalSil.classList.contains("gizli")) {
+    modalSil.classList.add("gizli");
+    return "kal";
+  }
+  const modalHarita = document.getElementById("modal-harita");
+  if (modalHarita && !modalHarita.classList.contains("gizli")) {
+    if (typeof haritaModalKapat === "function") haritaModalKapat();
+    else modalHarita.classList.add("gizli");
+    return "kal";
+  }
+  const modalCanli = document.getElementById("modal-canli-izle");
+  if (modalCanli && !modalCanli.classList.contains("gizli")) {
+    if (typeof canliIzlemeKapat === "function") canliIzlemeKapat();
+    else modalCanli.classList.add("gizli");
+    return "kal";
+  }
+  const atacMenu = document.getElementById("atac-menu-panel");
+  if (atacMenu && !atacMenu.classList.contains("gizli")) {
+    atacMenu.classList.add("gizli");
+    return "kal";
+  }
   const modalOda = document.getElementById("modal-oda");
   const modalAyar = document.getElementById("modal-ayar");
   if (modalOda && !modalOda.classList.contains("gizli")) {
@@ -1725,6 +1758,17 @@ async function cokluMesajPaylas() {
   cokluSecimKapat();
 }
 
+let _bekleyenSilSecimCoz = null;
+function mesajSilSecimYap(secim) {
+  const modal = document.getElementById("modal-mesaj-sil-onay");
+  if (modal) modal.classList.add("gizli");
+  if (_bekleyenSilSecimCoz) {
+    const fn = _bekleyenSilSecimCoz;
+    _bekleyenSilSecimCoz = null;
+    fn(secim);
+  }
+}
+
 async function cokluMesajSil() {
   emojiBarKapat();
   const liste = seciliMesajlariSiraliGetir();
@@ -1735,13 +1779,19 @@ async function cokluMesajSil() {
     return (m.kadi === aktifKul.kadi) && (gecen <= 120000);
   });
 
-  let tur = "benden";
-  if (hepsiBenimVeYeni) {
-    const herkestenMi = confirm(`${liste.length} mesaj seçildi.\n\n• HERKESTEN kalıcı silmek için TAMAM'a basın.\n• Sadece SİZDEN silmek için İPTAL'e basın.`);
-    tur = herkestenMi ? "herkesten" : "benden";
-  } else {
-    if (!confirm(`Seçilen ${liste.length} mesaj sadece sizin ekranınızdan silinsin mi?`)) return;
+  const modal = document.getElementById("modal-mesaj-sil-onay");
+  const baslik = document.getElementById("mesaj-sil-baslik");
+  const btnHerkesten = document.getElementById("btn-sil-herkesten");
+  if (baslik) baslik.innerText = `${liste.length} mesaj silinsin mi?`;
+  if (btnHerkesten) {
+    if (hepsiBenimVeYeni) btnHerkesten.classList.remove("gizli");
+    else btnHerkesten.classList.add("gizli");
   }
+  if (modal) modal.classList.remove("gizli");
+
+  const secim = await new Promise(resolve => { _bekleyenSilSecimCoz = resolve; });
+  if (!secim || secim === "vazgec") return;
+  const tur = secim;
 
   for (const m of liste) {
     try {
