@@ -285,15 +285,17 @@
   </div>
   <div style="text-align:center; font-size:10px; color:#8696a0; background:#f0f2f5; padding:2px 0; border-top:1px solid #e9edef;">Tasarım &amp; Kodlama: <strong>HaSeHa 42</strong></div>
 
-<div id="modal-oda" class="modal gizli">
-  <div class="kart" style="width:100%; max-width:360px;">
-    <h3 style="margin-top:0;">Yeni Sohbet Odasi</h3>
-    <input type="text" id="yeni-oda-adi" placeholder="Grup / Oda Adi">
-    <input type="password" id="yeni-oda-sifre" placeholder="Gizli Sohbet Parolasi (Bos=Normal Grup)">
-    <button onclick="odaOlustur()">Olustur</button>
-    <button class="ikincil" onclick="document.getElementById('modal-oda').classList.add('gizli')">Iptal</button>
   </div>
-</div>
+
+ <div id="modal-oda" class="modal gizli">
+    <div class="kart" style="width:100%; max-width:360px;">
+      <h3 style="margin-top:0;">Yeni Sohbet Odasi</h3>
+      <input type="text" id="yeni-oda-adi" placeholder="Grup / Oda Adi">
+      <input type="password" id="yeni-oda-sifre" placeholder="Gizli Sohbet Parolasi (Bos=Normal Grup)">
+      <button onclick="odaOlustur()">Olustur</button>
+      <button class="ikincil" onclick="document.getElementById('modal-oda').classList.add('gizli')">Iptal</button>
+    </div>
+  </div>
 
   <div id="modal-ayar" class="modal gizli">
   <div class="kart" style="width:100%; max-width:380px; max-height:90dvh; overflow-y:auto;">
