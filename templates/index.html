@@ -2441,25 +2441,87 @@ async function medyaHazirla(tur) {
     } catch (e) {}
   }
 
-  async function aramaBaslat(tur) {
-    if (!aktifOda) return;
+  let _calmaSesTimer = null;
+let _ulasilamadiTimer = null;
+let _gorusmeAktifMi = false;
+
+function calmaSesiDurdur() {
+  if (_calmaSesTimer) { clearInterval(_calmaSesTimer); _calmaSesTimer = null; }
+  if (_ulasilamadiTimer) { clearTimeout(_ulasilamadiTimer); _ulasilamadiTimer = null; }
+}
+
+function calmaSesiBaslat() {
+  calmaSesiDurdur();
+  const bipCal = () => {
     try {
-      aktifAramaTur = tur;
-      aktifAramaId = "cagri_" + Date.now();
-      await medyaHazirla(tur);
-      const hedefAd = document.getElementById("sohbet-baslik")?.innerText || aktifOda;
-      aramaGecmisiKaydet(aktifOda, hedefAd, tur, "↗️ Giden Arama");
-      document.getElementById("gorusme-baslik").innerText = (tur === "goruntulu" ? "📹 Goruntulu Arama" : "📞 Sesli Arama") + " - Araniyor...";
-      document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
-      const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-      ws.send(JSON.stringify({
-        tip: "arama_istegi", cagri_id: aktifAramaId, oda_kodu: aktifOda, tur: tur,
-        arayan_kadi: aktifKul.kadi, arayan_etiket: etiket, hedef_kadi: ""
-      }));
-    } catch (e) {
-      alert("Mikrofon veya kamera izni verilmedi: " + e.message);
-    }
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 425;
+      gain.gain.setValueAtTime(0.18, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.0);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 1.05);
+      setTimeout(() => { try { ctx.close(); } catch (e) {} }, 1200);
+    } catch (e) {}
+  };
+  bipCal();
+  _calmaSesTimer = setInterval(bipCal, 3200);
+}
+
+function mesgulSesiCal() {
+  calmaSesiDurdur();
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.45, 0.9].forEach(bas => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = "sine";
+      osc.frequency.value = 480;
+      gain.gain.setValueAtTime(0.22, ctx.currentTime + bas);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + bas + 0.28);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + bas);
+      osc.stop(ctx.currentTime + bas + 0.3);
+    });
+    setTimeout(() => { try { ctx.close(); } catch (e) {} }, 1500);
+  } catch (e) {}
+}
+
+async function aramaBaslat(tur) {
+  if (!aktifOda) return;
+  try {
+    _gorusmeAktifMi = false;
+    aktifAramaTur = tur;
+    aktifAramaId = "cagri_" + Date.now();
+    await medyaHazirla(tur);
+    const hedefAd = document.getElementById("sohbet-baslik").innerText || aktifOda;
+    aramaGecmisiKaydet(aktifOda, hedefAd, tur, "📤 Giden Arama");
+    document.getElementById("gorusme-baslik").innerText = (tur === "goruntulu" ? "📹 Goruntulu Arama" : "📞 Sesli Arama") + " - Aranıyor...";
+    document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
+    calmaSesiBaslat();
+    _ulasilamadiTimer = setTimeout(() => {
+      if (!_gorusmeAktifMi && aktifAramaId) {
+        calmaSesiDurdur();
+        alert("Ulaşılamadı");
+        gorusmeyiBitir(true);
+      }
+    }, 30000);
+    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    ws.send(JSON.stringify({
+      tip: "arama_istegi", cagri_id: aktifAramaId, oda_kodu: aktifOda, tur: tur,
+      arayan_kadi: aktifKul.kadi, arayan_etiket: etiket, hedef_kadi: ""
+    }));
+  } catch (e) {
+    calmaSesiDurdur();
+    alert("Mikrofon veya kamera izni verilmedi: " + e.message);
   }
+}
+
 
   async function aramayiCevapla() {
     zilSesiDurdur();
@@ -2582,8 +2644,10 @@ function peerOlustur(karsiKadi, karsiEtiket) {
         document.getElementById("modal-gelen-arama").classList.remove("gizli");
         zilSesiBaslat();
       }
-    } else if (m.tip === "arama_kabul") {
+        } else if (m.tip === "arama_kabul") {
       zilSesiDurdur();
+      calmaSesiDurdur();
+      _gorusmeAktifMi = true;
       if (m.tur) aktifAramaTur = m.tur;
       document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
       const pc = peerOlustur(m.kabul_eden_kadi, m.kabul_eden_etiket);
@@ -2594,11 +2658,14 @@ function peerOlustur(karsiKadi, karsiEtiket) {
         gonderen_kadi: aktifKul.kadi, gonderen_etiket: aktifKul.gorunen_ad,
         hedef_kadi: m.kabul_eden_kadi, sdp: teklif
       }));
-          } else if (m.tip === "arama_red") {
-        zilSesiDurdur();
-        const redYazan = m.reddeden_etiket || "Karşı taraf";
-        alert(m.sebep === "mesgul" ? (redYazan + " şu anda meşgul.") : (redYazan + " aramayı reddetti."));
-        gorusmeyiBitir(false);
+    } else if (m.tip === "arama_red") {
+      zilSesiDurdur();
+      calmaSesiDurdur();
+      if (!_gorusmeAktifMi) {
+        mesgulSesiCal();
+        alert("Meşgul");
+      }
+      gorusmeyiBitir(false);
     } else if (m.tip === "webrtc_teklif") {
       if (!yerelAkis) {
         bekleyenArama = {
@@ -2777,8 +2844,10 @@ function gorusmeyeKisiDavetEt(hedefKadi) {
 }
 
     function gorusmeyiBitir(bildir = true) {
-      zilSesiDurdur();
-      if (bildir) {
+  zilSesiDurdur();
+  calmaSesiDurdur();
+  _gorusmeAktifMi = false;
+  if (bildir) {
         const hedefler = new Set(Object.keys(peerMap));
         if (aktifOda && (aktifOda.startsWith("ozel_") || aktifOda.startsWith("sohbet_")) && typeof aktifKul !== "undefined" && aktifKul) {
           aktifOda.replace(/^(ozel_|sohbet_)/, "").split("_").forEach(k => {
