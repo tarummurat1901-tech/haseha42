@@ -880,15 +880,16 @@ def api_cagri_sonlandir():
     reddeden = str(veri.get("reddeden_etiket", "")).strip()
     if oda:
         aktif_cagrilar.pop(oda, None)
-        paket = json.dumps({
-            "tip": "arama_red",
-            "cagri_id": cagri_id,
-            "oda_kodu": oda,
-            "hedef_kadi": hedef_kadi,
-            "reddeden_etiket": reddeden or "Karsi taraf",
-            "sebep": str(veri.get("sebep", "")).strip()
-        })
+    paket = json.dumps({
+        "tip": "arama_bitti" if not reddeden else "arama_red",
+        "cagri_id": cagri_id,
+        "oda_kodu": oda,
+        "hedef_kadi": hedef_kadi,
+        "reddeden_etiket": reddeden or "Karsi taraf",
+        "sebep": str(veri.get("sebep", "")).strip()
+    })
     for istemci in list(bagli_istemciler.keys()):
+
         try:
             istemci.send(paket)
         except Exception:
