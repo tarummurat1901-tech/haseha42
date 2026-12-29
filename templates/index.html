@@ -2667,8 +2667,9 @@ async function aramayiCevapla() {
   } finally {
     _cevaplaniyor = false;
   }
+}
 
-  function aramayiReddet() {
+function aramayiReddet() {
     zilSesiDurdur();
     document.getElementById("modal-gelen-arama").classList.add("gizli");
     if (!bekleyenArama) return;
