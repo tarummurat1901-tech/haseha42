@@ -60,8 +60,9 @@
   .ek-panel-sekme { flex: 1; padding: 8px; border-radius: 8px; background: #f0f2f5; color: #111b21; font-size: 13px; margin: 0; }
   .ek-panel-sekme.aktif { background: #00a884; color: #ffffff; }
   .ek-icerik-izgara { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; max-height: 220px; overflow-y: auto; margin-top: 10px; }
-  .reels-kart { background: #f7f8fa; border: 1px solid #e0e0e0; border-radius: 10px; padding: 8px; text-align: center; cursor: pointer; font-size: 12px; font-weight: 600; color: #111b21; }
-</style>
+    .reels-kart { background: #f7f8fa; border: 1px solid #e0e0e0; border-radius: 10px; padding: 8px; text-align: center; cursor: pointer; color: #111b21; }
+    @keyframes hasehaKayan { 0% { transform: translateX(0); } 100% { transform: translateX(-100%); } }
+  </style>
 </head>
 <body>
 
@@ -208,9 +209,12 @@
     <div style="display:flex; align-items:center; gap:8px;">
       <button onclick="listeyeDon()" style="margin:0; width:38px; height:38px; padding:0; background:rgba(255,255,255,0.18); border:1.5px solid rgba(255,255,255,0.35); border-radius:50%; display:flex; align-items:center; justify-content:center; box-shadow:0 2px 5px rgba(0,0,0,0.18);" title="Geri">
         <svg width="24" height="24" viewBox="0 0 24 24" fill="#ffffff"><path d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
-      </button>
-      <span id="sohbet-baslik">Oda</span>
-    </div>
+            <div style="display:flex; flex-direction:column; min-width:0; max-width:175px;">
+        <span id="sohbet-baslik" style="font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Oda</span>
+        <div style="overflow:hidden; white-space:nowrap; width:100%; font-size:11px; opacity:0.95; margin-top:1px;">
+          <span id="sohbet-kayan-durum" style="display:inline-block; padding-left:100%; animation:hasehaKayan 12s linear infinite;">⏳ Durum kontrol ediliyor...</span>
+        </div>
+      </div>
         <div style="display:flex; align-items:center; gap:6px;">
       <button onclick="aramaBaslat('sesli')" style="background:#00897b; padding:7px 10px; margin:0;" title="Sesli Arama">📞</button>
       <button onclick="aramaBaslat('goruntulu')" style="background:#1565c0; padding:7px 10px; margin:0;" title="Goruntulu Arama">📹</button>
@@ -486,12 +490,16 @@ function wsBaglan() {
     if (aktifOda && soket.readyState === WebSocket.OPEN) soket.send(JSON.stringify({tip: "katil", oda_kodu: aktifOda}));
   };
 
-  ws.onmessage = (e) => {
-    const m = JSON.parse(e.data);
-          if (["arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"].includes(m.tip)) {
-      webrtcSinyalGeldi(m);
-      return;
-    }
+     ws.onmessage = (e) => {
+      const m = JSON.parse(e.data);
+      if (m.tip === "durum_guncelle") {
+        if (typeof window.__canliVeriCek === "function") window.__canliVeriCek();
+        return;
+      }
+      if (["arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"].includes(m.tip)) {
+        webrtcSinyalGeldi(m);
+        return;
+      }
 
        if (m.tip === "durum_guncellendi") {
       (m.idler || []).forEach(id => {
@@ -695,29 +703,50 @@ async function anaEkraniAc(geriGeldi = false) {
       }
         }
 
-       window.__canliVeriCek = async function() {
-      if (document.hidden) return;
-      if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
-      try {
-        const r = await fetch(`/api/veriler?kadi=${encodeURIComponent(aktifKul.kadi)}&_t=${Date.now()}`, { cache: "no-store" });
-        if (r.ok) {
-          tumVeri = await r.json();
-          const anaEkran = document.getElementById("ana-ekran");
-          if (anaEkran && !anaEkran.classList.contains("gizli") && !window.__aramaSecimModu) {
-            const suankiAlt = (typeof aktifAltSekme !== "undefined") ? aktifAltSekme : "sohbetler";
-            const suankiUst = (typeof aktifUstFiltre !== "undefined") ? aktifUstFiltre : "odalar";
-            if (suankiAlt === "aramalar") {
-              altMenuSec("aramalar");
-            } else {
-              const aramaKutusu = document.getElementById("bip-arama-kutusu");
-              if (!aramaKutusu || !aramaKutusu.value.trim()) {
-                sekmeSec(suankiUst, true);
-              }
-            }
+    window.__sohbetKayanGuncelle = function() {
+  const kayanEl = document.getElementById("sohbet-kayan-durum");
+  if (!kayanEl) return;
+  const simdi = new Date();
+  const tarihSaat = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const aktifListesi = (tumVeri && Array.isArray(tumVeri.aktif_kullanicilar)) ? tumVeri.aktif_kullanicilar.map(x => String(x).trim().toLowerCase()) : [];
+  let karsiKadi = "";
+  if (typeof aktifOda === "string" && aktifOda.startsWith("ozel_")) {
+    const parcalar = aktifOda.replace("ozel_", "").split("_");
+    const benimKadi = (aktifKul && aktifKul.kadi) ? String(aktifKul.kadi).trim().toLowerCase() : "";
+    karsiKadi = parcalar.find(p => p.trim().toLowerCase() !== benimKadi) || "";
+  }
+  if (karsiKadi) {
+    const cevrimici = aktifListesi.includes(karsiKadi.trim().toLowerCase());
+    kayanEl.innerText = cevrimici ? `🟢 Çevrimiçi • ${tarihSaat}` : `⚪ Çevrimdışı • ${tarihSaat}`;
+  } else {
+    kayanEl.innerText = `💬 Grup Sohbeti • ${tarihSaat}`;
+  }
+};
+
+window.__canliVeriCek = async function() {
+  if (document.hidden) return;
+  if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
+  try {
+    const r = await fetch(`/api/veriler?kadi=${encodeURIComponent(aktifKul.kadi)}&_t=${Date.now()}`, { cache: "no-store" });
+    if (r.ok) {
+      tumVeri = await r.json();
+      window.__sohbetKayanGuncelle();
+      const anaEkran = document.getElementById("ana-ekran");
+      if (anaEkran && !anaEkran.classList.contains("gizli") && !window._aramaSecimModu) {
+        const suankiAlt = (typeof aktifAltSekme !== "undefined") ? aktifAltSekme : "sohbetler";
+        const suankiUst = (typeof aktifUstFiltre !== "undefined") ? aktifUstFiltre : "odalar";
+        if (suankiAlt === "aramalar") {
+          altMenuSec("aramalar");
+        } else {
+          const aramaKutusu = document.getElementById("bip-arama-kutusu");
+          if (!aramaKutusu || !aramaKutusu.value.trim()) {
+            sekmeSec(suankiUst, true);
           }
         }
-      } catch (e) {}
-    };
+      }
+    }
+  } catch (e) {}
+};
 
     window.__canliVeriDurdur = function() {
       if (window.__canliVeriTimer) {
