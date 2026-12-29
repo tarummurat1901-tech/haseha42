@@ -1812,8 +1812,9 @@ async function dosyaGonder(inputId) {
   const d = await res.json();
   inp.value = "";
   if (!d.ok) return alert(d.mesaj);
-  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-      ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: "", dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu}));
+    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: "", dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu}));
   }
 }
 
