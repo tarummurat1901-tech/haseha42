@@ -2407,8 +2407,14 @@ function zilSesiDurdur() {
 }
 
 let aktifKameraYon = "user";
+let _cevaplaniyor = false;
 async function medyaHazirla(tur) {
-  if (yerelAkis) return yerelAkis;
+  if (yerelAkis) {
+    const canliMi = yerelAkis.getTracks().some(t => t.readyState === "live");
+    if (canliMi) return yerelAkis;
+    try { yerelAkis.getTracks().forEach(t => t.stop()); } catch (e) {}
+    yerelAkis = null;
+  }
   yerelAkis = await navigator.mediaDevices.getUserMedia({
     audio: true,
     video: tur === "goruntulu" ? { facingMode: aktifKameraYon } : false
@@ -2424,6 +2430,7 @@ async function medyaHazirla(tur) {
   if (btnCevir) btnCevir.style.display = tur === "goruntulu" ? "inline-block" : "none";
   return yerelAkis;
 }
+
   function aramaGecmisiKaydet(odaKodu, ad, tur, yon) {
     try {
       const gecmis = JSON.parse(localStorage.getItem("haseha_arama_gecmisi") || "[]");
@@ -2445,6 +2452,8 @@ let _calmaSesTimer = null;
 let _ulasilamadiTimer = null;
 let _gorusmeAktifMi = false;
 let _telefonAudioCtx = null;
+let _calmaWavAudio = null;
+let _calmaWavUrl = null;
 
 function _getTelefonAudioCtx() {
   try {
@@ -2458,41 +2467,99 @@ function _getTelefonAudioCtx() {
   } catch (e) { return null; }
 }
 
+function _olusturCalmaWavUrl() {
+  if (_calmaWavUrl) return _calmaWavUrl;
+  const sampleRate = 16000;
+  const durationSec = 3.6;
+  const numSamples = Math.floor(sampleRate * durationSec);
+  const buffer = new ArrayBuffer(44 + numSamples * 2);
+  const view = new DataView(buffer);
+  const writeStr = (offset, str) => {
+    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+  };
+  writeStr(0, "RIFF");
+  view.setUint32(4, 36 + numSamples * 2, true);
+  writeStr(8, "WAVE");
+  writeStr(12, "fmt ");
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  writeStr(36, "data");
+  view.setUint32(40, numSamples * 2, true);
+
+  for (let i = 0; i < numSamples; i++) {
+    const t = i / sampleRate;
+    let env = 0;
+    if (t < 1.2) {
+      env = 1.0;
+      if (t < 0.03) env = t / 0.03;
+      else if (t > 1.15) env = (1.2 - t) / 0.05;
+    }
+    const wave = 0.5 * (Math.sin(2 * Math.PI * 425 * t) + Math.sin(2 * Math.PI * 450 * t));
+    const sample = Math.max(-1, Math.min(1, wave * env * 0.95));
+    view.setInt16(44 + i * 2, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+  }
+  const blob = new Blob([buffer], { type: "audio/wav" });
+  _calmaWavUrl = URL.createObjectURL(blob);
+  return _calmaWavUrl;
+}
+
 function calmaSesiDurdur() {
   if (_calmaSesTimer) { clearInterval(_calmaSesTimer); _calmaSesTimer = null; }
   if (_ulasilamadiTimer) { clearTimeout(_ulasilamadiTimer); _ulasilamadiTimer = null; }
+  if (_calmaWavAudio) {
+    try {
+      _calmaWavAudio.pause();
+      _calmaWavAudio.currentTime = 0;
+    } catch (e) {}
+  }
 }
 
 function calmaSesiBaslat() {
   calmaSesiDurdur();
-  const ciftTonCal = () => {
-    const ctx = _getTelefonAudioCtx();
-    if (!ctx) return;
-    try {
-      const simdi = ctx.currentTime;
-      const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, simdi);
-      gain.gain.linearRampToValueAtTime(0.14, simdi + 0.04);
-      gain.gain.setValueAtTime(0.14, simdi + 1.12);
-      gain.gain.linearRampToValueAtTime(0.0001, simdi + 1.20);
-      gain.connect(ctx.destination);
-
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      osc1.type = "sine";
-      osc2.type = "sine";
-      osc1.frequency.setValueAtTime(425, simdi);
-      osc2.frequency.setValueAtTime(450, simdi);
-      osc1.connect(gain);
-      osc2.connect(gain);
-      osc1.start(simdi);
-      osc2.start(simdi);
-      osc1.stop(simdi + 1.22);
-      osc2.stop(simdi + 1.22);
-    } catch (e) {}
-  };
-  ciftTonCal();
-  _calmaSesTimer = setInterval(ciftTonCal, 3600);
+  try {
+    const url = _olusturCalmaWavUrl();
+    if (!_calmaWavAudio) {
+      _calmaWavAudio = new Audio(url);
+      _calmaWavAudio.loop = true;
+      _calmaWavAudio.preload = "auto";
+    }
+    _calmaWavAudio.volume = 1.0;
+    _calmaWavAudio.currentTime = 0;
+    _calmaWavAudio.play().catch(() => {
+      const ciftTonCal = () => {
+        const ctx = _getTelefonAudioCtx();
+        if (!ctx) return;
+        try {
+          const simdi = ctx.currentTime;
+          const gain = ctx.createGain();
+          gain.gain.setValueAtTime(0.001, simdi);
+          gain.gain.linearRampToValueAtTime(0.65, simdi + 0.03);
+          gain.gain.setValueAtTime(0.65, simdi + 1.15);
+          gain.gain.linearRampToValueAtTime(0.001, simdi + 1.20);
+          gain.connect(ctx.destination);
+          const osc1 = ctx.createOscillator();
+          const osc2 = ctx.createOscillator();
+          osc1.type = "sine";
+          osc2.type = "sine";
+          osc1.frequency.setValueAtTime(425, simdi);
+          osc2.frequency.setValueAtTime(450, simdi);
+          osc1.connect(gain);
+          osc2.connect(gain);
+          osc1.start(simdi);
+          osc2.start(simdi);
+          osc1.stop(simdi + 1.22);
+          osc2.stop(simdi + 1.22);
+        } catch (e) {}
+      };
+      ciftTonCal();
+      _calmaSesTimer = setInterval(ciftTonCal, 3600);
+    });
+  } catch (e) {}
 }
 
 function mesgulSesiCal() {
@@ -2503,10 +2570,10 @@ function mesgulSesiCal() {
     [0, 0.5, 1.0].forEach(bas => {
       const t = ctx.currentTime + bas;
       const gain = ctx.createGain();
-      gain.gain.setValueAtTime(0.0001, t);
-      gain.gain.linearRampToValueAtTime(0.16, t + 0.02);
-      gain.gain.setValueAtTime(0.16, t + 0.24);
-      gain.gain.linearRampToValueAtTime(0.0001, t + 0.28);
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.55, t + 0.02);
+      gain.gain.setValueAtTime(0.55, t + 0.24);
+      gain.gain.linearRampToValueAtTime(0.001, t + 0.28);
       gain.connect(ctx.destination);
 
       const osc = ctx.createOscillator();
@@ -2524,18 +2591,19 @@ async function aramaBaslat(tur) {
   _getTelefonAudioCtx();
   try {
     _gorusmeAktifMi = false;
+    _cevaplaniyor = false;
     aktifAramaTur = tur;
     aktifAramaId = "cagri_" + Date.now();
     await medyaHazirla(tur);
     const hedefAd = document.getElementById("sohbet-baslik").innerText || aktifOda;
     aramaGecmisiKaydet(aktifOda, hedefAd, tur, "📤 Giden Arama");
-    document.getElementById("gorusme-baslik").innerText = (tur === "goruntulu" ? "📹 Goruntulu Arama" : "📞 Sesli Arama") + " - Aranıyor...";
+    document.getElementById("gorusme-baslik").innerText = (tur === "goruntulu" ? "📹 Goruntulu Arama" : "📞 Sesli Arama") + " - Araniyor...";
     document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
     calmaSesiBaslat();
     _ulasilamadiTimer = setTimeout(() => {
       if (!_gorusmeAktifMi && aktifAramaId) {
         calmaSesiDurdur();
-        alert("Ulaşılamadı");
+        alert("Ulasilamadi");
         gorusmeyiBitir(true);
       }
     }, 30000);
@@ -2550,44 +2618,56 @@ async function aramaBaslat(tur) {
   }
 }
 
-
-  async function aramayiCevapla() {
-    zilSesiDurdur();
-    document.getElementById("modal-gelen-arama").classList.add("gizli");
-    if (!bekleyenArama) return;
-    const veri = bekleyenArama;
-    bekleyenArama = null;
-    try {
-      aktifAramaTur = veri.tur || "goruntulu";
-      aktifAramaId = veri.cagri_id || ("cagri_" + Date.now());
-      aramaGecmisiKaydet(veri.oda_kodu || aktifOda, veri.arayan_etiket || veri.arayan_kadi, aktifAramaTur, "↙️ Gelen Arama");
-      if (veri.oda_kodu && aktifOda !== veri.oda_kodu) {
-        aktifOda = veri.oda_kodu;
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ tip: "katil", oda_kodu: aktifOda }));
-        }
+async function aramayiCevapla() {
+  zilSesiDurdur();
+  document.getElementById("modal-gelen-arama").classList.add("gizli");
+  if (!bekleyenArama) return;
+  const veri = bekleyenArama;
+  bekleyenArama = null;
+  _cevaplaniyor = true;
+  try {
+    aktifAramaTur = veri.tur || "goruntulu";
+    aktifAramaId = veri.cagri_id || ("cagri_" + Date.now());
+    const hedefOda = veri.oda_kodu || aktifOda;
+    const arayanAd = veri.arayan_etiket || veri.arayan_kadi;
+    aramaGecmisiKaydet(hedefOda, arayanAd, aktifAramaTur, "📥 Gelen Arama");
+        if (hedefOda) {
+      aktifOda = hedefOda;
+      document.getElementById("ana-ekran")?.classList.add("gizli");
+      document.getElementById("sohbet-alani")?.classList.remove("gizli");
+      const baslikEl = document.getElementById("sohbet-baslik");
+      if (baslikEl) baslikEl.innerText = arayanAd;
+      if (typeof odaAc === "function") {
+        try { odaAc(hedefOda, arayanAd); } catch (e) {}
       }
-      try {
-        await medyaHazirla(aktifAramaTur);
-      } catch (medyaErr) {
-        if (aktifAramaTur === "goruntulu") {
-          aktifAramaTur = "sesli";
-          await medyaHazirla("sesli");
-        } else {
-          throw medyaErr;
-        }
-      }
-      document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
-      document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
-      const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-      ws.send(JSON.stringify({
-        tip: "arama_kabul", cagri_id: aktifAramaId, oda_kodu: veri.oda_kodu || aktifOda, tur: aktifAramaTur,
-        kabul_eden_kadi: aktifKul.kadi, kabul_eden_etiket: etiket, hedef_kadi: veri.arayan_kadi
-      }));
-    } catch (e) {
-      alert("Kamera/Mikrofon acilamadi: " + e.message);
     }
+    if (ws && ws.readyState === WebSocket.OPEN && aktifOda) {
+      ws.send(JSON.stringify({ tip: "katil", oda_kodu: aktifOda }));
+    }
+    try {
+      await medyaHazirla(aktifAramaTur);
+    } catch (medyaErr) {
+      if (aktifAramaTur === "goruntulu") {
+        aktifAramaTur = "sesli";
+        await medyaHazirla("sesli");
+      } else {
+        throw medyaErr;
+      }
+    }
+    _gorusmeAktifMi = true;
+    document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
+    document.getElementById("modal-aktif-gorusme").classList.remove("gizli");
+    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    ws.send(JSON.stringify({
+      tip: "arama_kabul", cagri_id: aktifAramaId, oda_kodu: aktifOda, tur: aktifAramaTur,
+      kabul_eden_kadi: aktifKul.kadi, kabul_eden_etiket: etiket, hedef_kadi: veri.arayan_kadi
+    }));
+  } catch (e) {
+    alert("Kamera/Mikrofon acilamadi: " + e.message);
+  } finally {
+    _cevaplaniyor = false;
   }
+}
 
   function aramayiReddet() {
     zilSesiDurdur();
@@ -2666,95 +2746,103 @@ function peerOlustur(karsiKadi, karsiEtiket) {
 }
 
   async function webrtcSinyalGeldi(m) {
-    if (!aktifKul) return;
-    if (m.hedef_kadi && m.hedef_kadi.toLowerCase() !== aktifKul.kadi.toLowerCase()) return;
-    if (m.tip === "arama_istegi") {
-      if (m.arayan_kadi === aktifKul.kadi) return;
-      if (m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.includes(aktifKul.kadi)) return;
-      if (aktifAramaId && aktifAramaId === m.cagri_id) return;
-            bekleyenArama = m;
+  if (!aktifKul) return;
+  if (m.hedef_kadi && m.hedef_kadi.toLowerCase() !== aktifKul.kadi.toLowerCase()) return;
+  if (m.tip === "arama_istegi") {
+    if (m.arayan_kadi === aktifKul.kadi) return;
+    if (m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.includes(aktifKul.kadi)) return;
+    if (aktifAramaId && aktifAramaId === m.cagri_id) return;
+    bekleyenArama = m;
+    const androidUygulamasiMi = !!(window.AndroidKoprusu || /; wv\)/i.test(navigator.userAgent));
+    if (!androidUygulamasiMi) {
+      document.getElementById("gelen-arama-tur").innerText = m.tur === "goruntulu" ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Aramasi";
+      document.getElementById("gelen-arama-kim").innerText = m.arayan_etiket || m.arayan_kadi;
+      document.getElementById("modal-gelen-arama").classList.remove("gizli");
+      zilSesiBaslat();
+    }
+  } else if (m.tip === "arama_kabul") {
+    zilSesiDurdur();
+    calmaSesiDurdur();
+    _gorusmeAktifMi = true;
+    if (m.tur) aktifAramaTur = m.tur;
+    document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
+    const pc = peerOlustur(m.kabul_eden_kadi, m.kabul_eden_etiket);
+    const teklif = await pc.createOffer();
+    await pc.setLocalDescription(teklif);
+    ws.send(JSON.stringify({
+      tip: "webrtc_teklif", cagri_id: aktifAramaId, oda_kodu: m.oda_kodu || aktifOda,
+      gonderen_kadi: aktifKul.kadi, gonderen_etiket: aktifKul.gorunen_ad,
+      hedef_kadi: m.kabul_eden_kadi, sdp: teklif
+    }));
+  } else if (m.tip === "arama_red") {
+    zilSesiDurdur();
+    calmaSesiDurdur();
+    if (!_gorusmeAktifMi) {
+      mesgulSesiCal();
+      alert("Mesgul");
+    }
+    gorusmeyiBitir(false);
+  } else if (m.tip === "webrtc_teklif") {
+    if (!yerelAkis && !_cevaplaniyor && !_gorusmeAktifMi) {
+      bekleyenArama = {
+        cagri_id: m.cagri_id,
+        arayan_kadi: m.gonderen_kadi,
+        arayan_etiket: m.gonderen_etiket || m.gonderen_kadi,
+        tur: m.tur || "goruntulu",
+        oda_kodu: m.oda_kodu || aktifOda
+      };
       const androidUygulamasiMi = !!(window.AndroidKoprusu || /; wv\)/i.test(navigator.userAgent));
       if (!androidUygulamasiMi) {
-        document.getElementById("gelen-arama-tur").innerText = m.tur === "goruntulu" ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Araması";
-        document.getElementById("gelen-arama-kim").innerText = m.arayan_etiket || m.arayan_kadi;
-        document.getElementById("modal-gelen-arama").classList.remove("gizli");
-        zilSesiBaslat();
-      }
-        } else if (m.tip === "arama_kabul") {
-      zilSesiDurdur();
-      calmaSesiDurdur();
-      _gorusmeAktifMi = true;
-      if (m.tur) aktifAramaTur = m.tur;
-      document.getElementById("gorusme-baslik").innerText = (aktifAramaTur === "goruntulu" ? "📹 Goruntulu Gorusme" : "📞 Sesli Gorusme");
-      const pc = peerOlustur(m.kabul_eden_kadi, m.kabul_eden_etiket);
-      const teklif = await pc.createOffer();
-      await pc.setLocalDescription(teklif);
-      ws.send(JSON.stringify({
-        tip: "webrtc_teklif", oda_kodu: m.oda_kodu || aktifOda, cagri_id: aktifAramaId, tur: aktifAramaTur,
-        gonderen_kadi: aktifKul.kadi, gonderen_etiket: aktifKul.gorunen_ad,
-        hedef_kadi: m.kabul_eden_kadi, sdp: teklif
-      }));
-    } else if (m.tip === "arama_red") {
-      zilSesiDurdur();
-      calmaSesiDurdur();
-      if (!_gorusmeAktifMi) {
-        mesgulSesiCal();
-        alert("Meşgul");
-      }
-      gorusmeyiBitir(false);
-    } else if (m.tip === "webrtc_teklif") {
-      if (!yerelAkis) {
-        bekleyenArama = {
-          cagri_id: m.cagri_id,
-          arayan_kadi: m.gonderen_kadi,
-          arayan_etiket: m.gonderen_etiket || m.gonderen_kadi,
-          tur: m.tur || "goruntulu",
-          oda_kodu: m.oda_kodu || aktifOda
-        };
-              const androidUygulamasiMi = !!(window.AndroidKoprusu || /; wv\)/i.test(navigator.userAgent));
-      if (!androidUygulamasiMi) {
-        document.getElementById("gelen-arama-tur").innerText = (bekleyenArama.tur === "goruntulu") ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Araması";
+        document.getElementById("gelen-arama-tur").innerText = (bekleyenArama.tur === "goruntulu") ? "📹 Gelen Goruntulu Arama" : "📞 Gelen Telefon Aramasi";
         document.getElementById("gelen-arama-kim").innerText = bekleyenArama.arayan_etiket;
         document.getElementById("modal-gelen-arama").classList.remove("gizli");
         zilSesiBaslat();
       }
-        return;
+      return;
+    }
+    if (!yerelAkis) {
+      try { await medyaHazirla(m.tur || aktifAramaTur || "sesli"); } catch (e) {}
+    }
+    zilSesiDurdur();
+    calmaSesiDurdur();
+    _gorusmeAktifMi = true;
+    aktifAramaTur = m.tur || aktifAramaTur;
+    if (m.cagri_id) aktifAramaId = m.cagri_id;
+    const pc = peerOlustur(m.gonderen_kadi, m.gonderen_etiket);
+    await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
+    const cevap = await pc.createAnswer();
+    await pc.setLocalDescription(cevap);
+    ws.send(JSON.stringify({
+      tip: "webrtc_cevap", cagri_id: m.cagri_id || aktifAramaId, oda_kodu: m.oda_kodu || aktifOda,
+      gonderen_kadi: aktifKul.kadi, hedef_kadi: m.gonderen_kadi, sdp: cevap
+    }));
+  } else if (m.tip === "webrtc_cevap") {
+    zilSesiDurdur();
+    calmaSesiDurdur();
+    const pc = peerMap[m.gonderen_kadi];
+    if (pc) await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
+  } else if (m.tip === "webrtc_ice") {
+    const pc = peerMap[m.gonderen_kadi];
+    if (pc && m.aday) {
+      try { await pc.addIceCandidate(new RTCIceCandidate(m.aday)); } catch (e) {}
+    }
+  } else if (m.tip === "arama_bitti") {
+    zilSesiDurdur();
+    calmaSesiDurdur();
+    const gKadi = (m.gonderen_kadi || "").toLowerCase();
+    Object.keys(peerMap).forEach(k => {
+      if (!gKadi || k.toLowerCase() === gKadi) {
+        try { peerMap[k].close(); } catch (e) {}
+        delete peerMap[k];
+        const vk = document.getElementById(`vid-kutu-${k}`);
+        if (vk) vk.remove();
+        const sk = document.getElementById(`ses-kutu-${k}`);
+        if (sk) sk.remove();
       }
-      zilSesiDurdur();
-      aktifAramaTur = m.tur || aktifAramaTur;
-      const pc = peerOlustur(m.gonderen_kadi, m.gonderen_etiket);
-      await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
-      const cevap = await pc.createAnswer();
-      await pc.setLocalDescription(cevap);
-      ws.send(JSON.stringify({
-        tip: "webrtc_cevap", oda_kodu: m.oda_kodu || aktifOda, cagri_id: aktifAramaId,
-        gonderen_kadi: aktifKul.kadi, hedef_kadi: m.gonderen_kadi, sdp: cevap
-      }));
-    } else if (m.tip === "webrtc_cevap") {
-      zilSesiDurdur();
-      const pc = peerMap[m.gonderen_kadi];
-      if (pc) await pc.setRemoteDescription(new RTCSessionDescription(m.sdp));
-    } else if (m.tip === "webrtc_ice") {
-      const pc = peerMap[m.gonderen_kadi];
-      if (pc && m.aday) {
-        try { await pc.addIceCandidate(new RTCIceCandidate(m.aday)); } catch (e) {}
-      }
-         } else if (m.tip === "arama_bitti") {
-        zilSesiDurdur();
-        const gKadi = (m.gonderen_kadi || "").toLowerCase();
-        Object.keys(peerMap).forEach(k => {
-          if (!gKadi || k.toLowerCase() === gKadi) {
-            try { peerMap[k].close(); } catch (e) {}
-            delete peerMap[k];
-            const vk = document.getElementById(`vid-kutu-${k}`);
-            if (vk) vk.remove();
-            const sk = document.getElementById(`ses-kutu-${k}`);
-            if (sk) sk.remove();
-          }
-        });
-        if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
-      }
+    });
+    if (Object.keys(peerMap).length === 0) gorusmeyiBitir(false);
   }
+}
 
 function mikrofonAcKapat() {
   if (!yerelAkis) return;
@@ -2879,47 +2967,47 @@ function gorusmeyeKisiDavetEt(hedefKadi) {
   alert("Davet gonderildi, kisi cevapladiginda gorusmeye eklenecek.");
 }
 
-    function gorusmeyiBitir(bildir = true) {
+function gorusmeyiBitir(bildir = true) {
   zilSesiDurdur();
   calmaSesiDurdur();
   _gorusmeAktifMi = false;
+  _cevaplaniyor = false;
   if (bildir) {
-        const hedefler = new Set(Object.keys(peerMap));
-        if (aktifOda && (aktifOda.startsWith("ozel_") || aktifOda.startsWith("sohbet_")) && typeof aktifKul !== "undefined" && aktifKul) {
-          aktifOda.replace(/^(ozel_|sohbet_)/, "").split("_").forEach(k => {
-            if (k && k.toLowerCase() !== aktifKul.kadi.toLowerCase()) hedefler.add(k);
-          });
+    const hedefler = new Set(Object.keys(peerMap));
+    if (aktifOda && (aktifOda.startsWith("ozel_") || aktifOda.startsWith("sohbet_")) && typeof aktifKul !== "undefined" && aktifKul) {
+      aktifOda.replace(/^(ozel_|sohbet_)/, "").split("_").forEach(k => {
+        if (k && k.toLowerCase() !== aktifKul.kadi.toLowerCase()) hedefler.add(k);
+      });
+    }
+    const gKadi = (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "";
+    if (ws && ws.readyState === WebSocket.OPEN && aktifOda) {
+      ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId || "", oda_kodu: aktifOda, gonderen_kadi: gKadi, hedef_kadi: "" }));
+    }
+    if (hedefler.size === 0) {
+      fetch("/api/cagri-sonlandir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: "" })
+      }).catch(() => {});
+    } else {
+      hedefler.forEach(karsiKadi => {
+        if (ws && ws.readyState === WebSocket.OPEN) {
+          ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", gonderen_kadi: gKadi, hedef_kadi: karsiKadi }));
         }
-        const gKadi = (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "";
-        if (hedefler.size === 0) {
-          if (ws && ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda, gonderen_kadi: gKadi, hedef_kadi: "" }));
-          }
-          fetch("/api/cagri-sonlandir", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: "" })
-          }).catch(() => {});
-        } else {
-          hedefler.forEach(karsiKadi => {
-            if (ws && ws.readyState === WebSocket.OPEN) {
-              ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId, oda_kodu: aktifOda, gonderen_kadi: gKadi, hedef_kadi: karsiKadi }));
-            }
-            fetch("/api/cagri-sonlandir", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: karsiKadi })
-            }).catch(() => {});
-          });
-        }
-      }
-
+        fetch("/api/cagri-sonlandir", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: karsiKadi })
+        }).catch(() => {});
+      });
+    }
+  }
   Object.keys(peerMap).forEach(k => {
     try { peerMap[k].close(); } catch (e) {}
     delete peerMap[k];
   });
-    if (yerelAkis) {
-    yerelAkis.getTracks().forEach(t => t.stop());
+  if (yerelAkis) {
+    try { yerelAkis.getTracks().forEach(t => t.stop()); } catch (e) {}
     yerelAkis = null;
   }
   const yerelVid = document.getElementById("yerel-video");
@@ -2930,6 +3018,7 @@ function gorusmeyeKisiDavetEt(hedefKadi) {
   document.getElementById("modal-aktif-gorusme").classList.add("gizli");
   document.querySelectorAll("[id^='vid-kutu-'], [id^='ses-kutu-']").forEach(el => el.remove());
 }
+
 async function androidFcmBaslat() {
   try {
     if (!window.Capacitor || !window.Capacitor.isNativePlatform || !window.Capacitor.isNativePlatform()) return;
