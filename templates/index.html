@@ -684,27 +684,8 @@ async function anaEkraniAc(geriGeldi = false) {
   document.getElementById("ust-kimlik").innerText = aktifKul.gorunen_ad + unvanYazi;
   const res = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
   tumVeri = await res.json();
-        sekmeSec("odalar", true);
-      if (!window.__canliVeriTimer) {
-        window.__canliVeriTimer = setInterval(async () => {
-          if (!aktifKul || !aktifKul.kadi) return;
-          try {
-            const r = await fetch(`/api/veriler?kadi=${aktifKul.kadi}`);
-            if (r.ok) {
-              tumVeri = await r.json();
-              const anaEkran = document.getElementById("ana-ekran");
-              if (anaEkran && !anaEkran.classList.contains("gizli") && !window.__aramaSecimModu) {
-                if (aktifAltSekme === "sohbetler") {
-                  const aramaKutusu = document.getElementById("bip-arama-kutusu");
-                  if (!aramaKutusu || !aramaKutusu.value.trim()) {
-                    sekmeSec(aktifUstFiltre || "odalar", true);
-                  }
-                }
-              }
-            }
-          } catch (e) {}
-        }, 5000);
-      }
+          sekmeSec("odalar", true);
+
       const params = new URLSearchParams(location.search);
       if (params.get("oda")) {
         const hedefOda = params.get("oda");
@@ -749,13 +730,11 @@ async function anaEkraniAc(geriGeldi = false) {
             ws.send(JSON.stringify({ tip: "pasif_oldu", kadi: aktifKul.kadi }));
           }
         } catch (e) {}
-        try {
-          if (navigator.sendBeacon) {
-            navigator.sendBeacon(`/api/pasif-yap?kadi=${encodeURIComponent(aktifKul.kadi)}`);
-          } else {
-            fetch(`/api/pasif-yap?kadi=${encodeURIComponent(aktifKul.kadi)}`, { keepalive: true }).catch(() => {});
-          }
-        } catch (e) {}
+            try {
+      const pasifUrl = `/api/pasif-yap?kadi=${encodeURIComponent(aktifKul.kadi)}&t=${Date.now()}`;
+      if (navigator.sendBeacon) { try { navigator.sendBeacon(pasifUrl); } catch (e) {} }
+      fetch(pasifUrl, { method: "POST", keepalive: true, cache: "no-store" }).catch(() => {});
+    } catch (e) {}
       }
     };
 
