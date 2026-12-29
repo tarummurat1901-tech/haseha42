@@ -232,6 +232,12 @@ def pasif_yap():
     kadi = (request.args.get("kadi") or "").strip().lower()
     if kadi:
         globals().get("aktif_kullanici_zaman", {}).pop(kadi, None)
+        pkt = json.dumps({"tip": "durum_guncelle", "kadi": kadi})
+        for istemci in list(bagli_istemciler.keys()):
+            try:
+                istemci.send(pkt)
+            except Exception:
+                pass
     return jsonify({"ok": True})
 
 @app.route("/api/oda_olustur", methods=["POST"])
@@ -516,11 +522,18 @@ def websocket_baglanti(ws):
                 break
             veri = json.loads(ham)
             ws_kadi = (veri.get("kadi") or veri.get("arayan_kadi") or veri.get("gonderen_kadi") or "").strip().lower()
-            if veri.get("tip") == "pasif_oldu":
-                if ws_kadi:
-                    globals().get("aktif_kullanici_zaman", {}).pop(ws_kadi, None)
-                continue
+                    if veri.get("tip") == "pasif_oldu":
             if ws_kadi:
+                globals().get("aktif_kullanici_zaman", {}).pop(ws_kadi, None)
+                pkt = json.dumps({"tip": "durum_guncelle", "kadi": ws_kadi})
+                for istemci in list(bagli_istemciler.keys()):
+                    if istemci != ws:
+                        try:
+                            istemci.send(pkt)
+                        except Exception:
+                            pass
+            continue
+
                 globals().setdefault("ws_kullanici_map", {})[ws] = ws_kadi
                 globals().setdefault("aktif_kullanici_zaman", {})[ws_kadi] = datetime.now().timestamp()
             if veri.get("tip") == "katil":
