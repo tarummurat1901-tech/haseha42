@@ -69,18 +69,61 @@ async function rehberdenYeniSohbetAc() {
     window.location.href = `sms:${davetHedefKisi.tel}?body=${encodeURIComponent(metin)}`;
   }
 
-  async function davetApkGonder() {
-    document.getElementById("modal-davet").classList.add("gizli");
-    try {
-      const ApkShare = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.ApkShare;
-      if (ApkShare && typeof ApkShare.shareApk === "function") {
-        await ApkShare.shareApk();
-        return;
-      }
-    } catch (e) {}
-    alert("APK paylaşım modülü hazırlanıyor; son adım olan yeni APK kurulduğunda telefondaki yüklü APK dosyasını doğrudan paylaşabileceksiniz.");
+  async function _kurBaglantisiPaylas(kurLink) {
+  const hedefAd = (typeof davetHedefKisi !== "undefined" && davetHedefKisi && davetHedefKisi.ad) ? davetHedefKisi.ad : "";
+  const metin = `Merhaba${hedefAd ? " " + hedefAd : ""}, Postacı HaSeHa uygulamasını hemen indirmek ve kurmak için dokun:\n${kurLink}`;
+  try {
+    const Share = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Share;
+    if (Share && typeof Share.share === "function") {
+      await Share.share({ title: "Postacı HaSeHa Kurulum", text: metin, url: kurLink, dialogTitle: "Uygulamayı Gönder" });
+      return;
+    }
+    if (navigator.share) {
+      await navigator.share({ title: "Postacı HaSeHa Kurulum", text: metin, url: kurLink });
+      return;
+    }
+  } catch (e) {}
+  if (typeof davetHedefKisi !== "undefined" && davetHedefKisi && davetHedefKisi.tel) {
+    const ayrac = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+    window.location.href = `sms:${davetHedefKisi.tel}${ayrac}body=${encodeURIComponent(metin)}`;
+    return;
   }
+  if (navigator.clipboard) {
+    try { await navigator.clipboard.writeText(metin); } catch (e) {}
+  }
+  alert("Engelsiz kurulum bağlantısı panoya kopyalandı:\n" + kurLink);
+}
 
+async function davetApkGonder() {
+  document.getElementById("modal-davet").classList.add("gizli");
+  const kurLink = window.location.origin + "/kur";
+  try {
+    const kontrolRes = await fetch("/paket-indir", { method: "HEAD" });
+    if (kontrolRes.ok) {
+      await _kurBaglantisiPaylas(kurLink);
+      return;
+    }
+  } catch (e) {}
+
+  const secici = document.createElement("input");
+  secici.type = "file";
+  secici.accept = ".apk,application/vnd.android.package-archive";
+  secici.onchange = async () => {
+    const dosya = secici.files && secici.files[0];
+    if (!dosya) return;
+    const fd = new FormData();
+    fd.append("dosya", dosya);
+    try {
+      const res = await fetch("/api/apk_yukle", { method: "POST", body: fd });
+      const d = await res.json();
+      if (!d.ok) return alert(d.mesaj || "APK yüklenemedi.");
+      await _kurBaglantisiPaylas(d.kur_link || kurLink);
+    } catch (err) {
+      alert("APK sunucuya yüklenirken hata oluştu: " + err.message);
+    }
+  };
+  secici.click();
+}
 
 async function rehberAktarBaslat() {
   if ("contacts" in navigator && "ContactsManager" in window) {
