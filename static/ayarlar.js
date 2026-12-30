@@ -234,3 +234,69 @@ function kisiEngelKaldir(kadi, ad) {
 
 window.addEventListener("DOMContentLoaded", () => setTimeout(duvarKagidiUygula, 300));
 
+const _ayarYigini = [];
+let _ayarGeriDonusIci = false;
+
+function _ayarGecmiseIt(fn) {
+  if (_ayarGeriDonusIci) return;
+  _ayarYigini.push(fn);
+  try { history.pushState({ ayarAdim: _ayarYigini.length }, ""); } catch (e) {}
+}
+
+function ayarBirBasamakGeriGit() {
+  const modal = document.getElementById("modal-ayar");
+  if (!modal || modal.classList.contains("gizli")) return false;
+  if (_ayarYigini.length > 1) {
+    _ayarYigini.pop();
+    const onceki = _ayarYigini[_ayarYigini.length - 1];
+    _ayarGeriDonusIci = true;
+    try { onceki(); } finally { _ayarGeriDonusIci = false; }
+  } else {
+    _ayarYigini.length = 0;
+    modal.classList.add("gizli");
+  }
+  return true;
+}
+
+const _origAyarModalKapat = ayarModalKapat;
+ayarModalKapat = function() {
+  _ayarYigini.length = 0;
+  _origAyarModalKapat();
+};
+
+const _origAyarAltEkranAc = ayarAltEkranAc;
+ayarAltEkranAc = function(ekran) {
+  if (ekran === "ana") _ayarYigini.length = 0;
+  _ayarGecmiseIt(() => _origAyarAltEkranAc(ekran));
+  _origAyarAltEkranAc(ekran);
+};
+
+const _origOtoIndirmeAc = otomatikIndirmePencereAc;
+otomatikIndirmePencereAc = function() {
+  _ayarGecmiseIt(() => _origOtoIndirmeAc());
+  _origOtoIndirmeAc();
+};
+
+const _origKisiIslemAc = kisiIslemAltPencereAc;
+kisiIslemAltPencereAc = function(kadi, ad) {
+  _ayarYigini.length = 0;
+  _ayarGecmiseIt(() => _origKisiIslemAc(kadi, ad));
+  _origKisiIslemAc(kadi, ad);
+};
+
+const _origEngelKaldirMenuAc = engelKaldirMenuAc;
+engelKaldirMenuAc = function(kadi, ad) {
+  _ayarGecmiseIt(() => _origEngelKaldirMenuAc(kadi, ad));
+  _origEngelKaldirMenuAc(kadi, ad);
+};
+
+window.addEventListener("popstate", () => {
+  ayarBirBasamakGeriGit();
+});
+
+document.addEventListener("backbutton", (e) => {
+  if (ayarBirBasamakGeriGit()) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+}, true);
