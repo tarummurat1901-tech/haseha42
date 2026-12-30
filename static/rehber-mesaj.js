@@ -710,7 +710,7 @@ function mesajCiz(m) {
       ekHtml = `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
     }
   }
-
+  let icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline; font-weight:bold;">$1</a>');
   if ((m.icerik || "").startsWith("CANLI_KONUM:")) {
     const link = m.icerik.replace("CANLI_KONUM:", "").trim();
     icerikHtml = `<a href="${link}" target="_blank" style="display:block; background:#ffebee; border:1.5px solid #ef5350; border-radius:10px; padding:10px; color:#b71c1c; text-decoration:none; font-weight:bold;">🔴 Canli Konum Paylasildi<br><span style="font-size:12px; color:#1565c0; text-decoration:underline;">📍 Haritalar Uygulamasinda Acmak Icin Dokunun</span></a>`;
