@@ -544,11 +544,14 @@ window.addEventListener("load", () => {
   }
 });
 
-let ws = null;
+var ws = null;
+var aktifKul = null;
+var aktifOda = null;
 function wsBaglan() {
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
-   const soket = new WebSocket(`${proto}//${location.host}/ws`);
+  const soket = new WebSocket(`${proto}//${location.host}/ws`);
   ws = soket;
+
   soket.onopen = () => {
     if (aktifOda && soket.readyState === WebSocket.OPEN) soket.send(JSON.stringify({tip: "katil", oda_kodu: aktifOda}));
   };
@@ -604,11 +607,8 @@ function wsBaglan() {
     if (m.oda_kodu === aktifOda) mesajCiz(m);
   };
   ws.onclose = () => setTimeout(wsBaglan, 2000);
-}
 wsBaglan();
 
-let aktifKul = null;
-let aktifOda = null;
 async function pushAboneligiBaslat() {
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !aktifKul) return;
   try {
