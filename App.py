@@ -895,8 +895,8 @@ def api_cagri_sonlandir():
         except Exception:
             bagli_istemciler.pop(istemci, None)
     if hedef_kadi:
-                threading.Thread(target=fcm_iptal_gonder, args=((hedef_kadi,), oda), daemon=True).start()
-        return jsonify({"ok": True})
+        threading.Thread(target=fcm_iptal_gonder, args=((hedef_kadi,), oda), daemon=True).start()
+    return jsonify({"ok": True})
 
 @app.route("/api/profil_foto_yukle", methods=["POST"])
 def api_profil_foto_yukle():
