@@ -1137,10 +1137,12 @@ window.__canliVeriCek = async function() {
       const odalar = (typeof tumVeri !== "undefined" && tumVeri.odalar) ? tumVeri.odalar : [];
       const filtrelenmis = odalar.filter(o => {
         if (o.oda_kodu === "genel") return false;
+        if (typeof ayarlariGetir === "function" && (ayarlariGetir().engellenenler || []).some(e => String(o.oda_kodu).startsWith("ozel_") && String(o.oda_kodu).split("_").includes(e.kadi))) return false;
         if (tur === "gruplar") return !String(o.oda_kodu).startsWith("ozel_");
         if (tur === "okunmamis") return Number(o.okunmamis || 0) > 0;
         return true;
       });
+
       if (filtrelenmis.length === 0) {
         alan.innerHTML = `<div style="text-align:center; color:#8696a0; padding:48px 20px; font-size:14px;">Bu sekmede sohbet bulunmuyor.<br><br>Yeni mesaj başlatmak için sağ alttaki <b>+</b> butonuna dokunun.</div>`;
         return;
