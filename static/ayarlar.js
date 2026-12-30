@@ -141,25 +141,35 @@ function duvarKagidiAyarla(val) {
   ayar.duvarKagidi = val;
   ayarlariKaydet(ayar);
   duvarKagidiUygula();
+  alert("Sohbet duvar kağıdı değiştirildi!");
 }
 
 function duvarKagidiUygula() {
   const alan = document.getElementById("mesajlar");
   const dk = ayarlariGetir().duvarKagidi;
   if (!alan) return;
-  if (!dk) { alan.style.backgroundImage = ""; alan.style.backgroundColor = "#efeae2"; }
-  else if (dk.startsWith("#")) { alan.style.backgroundImage = "none"; alan.style.backgroundColor = dk; }
-  else { alan.style.backgroundImage = `url('${dk}')`; alan.style.backgroundSize = "cover"; }
+  if (!dk) {
+    alan.style.removeProperty("background-image");
+    alan.style.setProperty("background-color", "#efeae2", "important");
+  } else if (dk.startsWith("#")) {
+    alan.style.setProperty("background-image", "none", "important");
+    alan.style.setProperty("background-color", dk, "important");
+  } else {
+    alan.style.setProperty("background-image", `url('${dk}')`, "important");
+    alan.style.setProperty("background-size", "cover", "important");
+    alan.style.setProperty("background-position", "center", "important");
+  }
 }
 
 function duvarKagidiGaleriSec() {
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
-    if (!inp.files?.[0]) return;
-    const fd = new FormData(); fd.append("dosya", inp.files[0]);
-    const d = await (await fetch("/api/dosya_yukle", { method: "POST", body: fd })).json();
-    if (d.ok) duvarKagidiAyarla(d.dosya_yolu);
+    const dosya = inp.files && inp.files[0];
+    if (!dosya) return;
+    const oku = new FileReader();
+    oku.onload = () => { if (oku.result) duvarKagidiAyarla(oku.result); };
+    oku.readAsDataURL(dosya);
   };
   inp.click();
 }
@@ -168,13 +178,35 @@ function profilFotoYukleSec() {
   const inp = document.createElement("input");
   inp.type = "file"; inp.accept = "image/*";
   inp.onchange = async () => {
-    if (!inp.files?.[0]) return;
-    const fd = new FormData(); fd.append("dosya", inp.files[0]); fd.append("kadi", aktifKul.kadi);
-    const d = await (await fetch("/api/profil_foto_yukle", { method: "POST", body: fd })).json();
-    if (!d.ok) return alert(d.mesaj || "Hata");
-    aktifKul.profil_foto = d.profil_foto;
-    localStorage.setItem("hatirlanan_kul", JSON.stringify(aktifKul));
-    ayarAltEkranAc("hesap");
+    const dosya = inp.files && inp.files[0];
+    if (!dosya) return;
+    const oku = new FileReader();
+    oku.onload = async () => {
+      const img = new Image();
+      img.onload = async () => {
+        const c = document.createElement("canvas");
+        const boyut = 220;
+        c.width = boyut; c.height = boyut;
+        const ctx = c.getContext("2d");
+        const minKenar = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - minKenar) / 2, (img.height - minKenar) / 2, minKenar, minKenar, 0, 0, boyut, boyut);
+        const veriUrl = c.toDataURL("image/jpeg", 0.82);
+        if (typeof aktifKul !== "undefined" && aktifKul) {
+          aktifKul.profil_foto = veriUrl;
+          localStorage.setItem("hatirlanan_kul", JSON.stringify(aktifKul));
+        }
+        ayarAltEkranAc("hesap");
+        alert("Profil fotoğrafınız güncellendi!");
+        try {
+          const fd = new FormData();
+          fd.append("dosya", dosya);
+          if (aktifKul && aktifKul.kadi) fd.append("kadi", aktifKul.kadi);
+          await fetch("/api/profil_foto_yukle", { method: "POST", body: fd });
+        } catch (e) {}
+      };
+      img.src = oku.result;
+    };
+    oku.readAsDataURL(dosya);
   };
   inp.click();
 }
@@ -300,3 +332,22 @@ document.addEventListener("backbutton", (e) => {
     e.stopPropagation();
   }
 }, true);
+
+window.addEventListener("load", () => {
+  try {
+    const CapApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+    if (CapApp && typeof CapApp.addListener === "function") {
+      CapApp.addListener("backButton", () => {
+        ayarBirBasamakGeriGit();
+      });
+    }
+  } catch (e) {}
+  if (typeof window.odayaGir === "function" && !window._duvarKagidiOdaSarmali) {
+    window._duvarKagidiOdaSarmali = true;
+    const _origOdayaGir = window.odayaGir;
+    window.odayaGir = async function(...args) {
+      await _origOdayaGir.apply(this, args);
+      duvarKagidiUygula();
+    };
+  }
+});
