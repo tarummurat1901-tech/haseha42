@@ -297,26 +297,15 @@
     </div>
   </div>
 
-  <div id="modal-ayar" class="modal gizli">
-  <div class="kart" style="width:100%; max-width:380px; max-height:90dvh; overflow-y:auto;">
-    <h3 style="margin-top:0;">Profil & E-Posta Ayarlari</h3>
-    <button onclick="uygulamayiPaylas()" style="background:#00695c; margin-bottom:10px;">📲 Uygulamayi Arkadasina Gonder</button>
-
-    <input type="text" id="p-ad" placeholder="Gorunen Isim">
-    <input type="tel" id="p-tel" placeholder="Telefon Numaraniz (Orn: 05551234567)">
-    <input type="text" id="p-unvan" placeholder="Unvan / Gorev (Istege bagli)">
-    <button onclick="profilKaydet()">Profili Kaydet</button>
-    <hr>
-    <h4 style="margin:6px 0;">E-Posta Gonderim (SMTP)</h4>
-    <input type="text" id="s-kul" placeholder="Gonderici E-Posta (Gmail/Hotmail)">
-    <input type="password" id="s-sif" placeholder="Uygulama Sifresi">
-    <input type="text" id="s-srv" value="https://gmail.com" placeholder="SMTP Sunucu">
-    <input type="text" id="s-prt" value="587" placeholder="Port (587)">
-    <button onclick="smtpKaydet()">E-Posta Ayarini Kaydet</button>
-          <button class="ikincil" onclick="document.getElementById('modal-ayar').classList.add('gizli')">Kapat</button>
-      <div style="text-align:center; font-size:11px; color:#8696a0; margin-top:12px;">Tasarım &amp; Kodlama: <strong style="color:#00a884;">HaSeHa 42</strong></div>
-    </div>
+  <style>
+    .ayar-satir { display:flex; align-items:center; justify-content:space-between; padding:13px 6px; border-bottom:1px solid #eef1f3; cursor:pointer; font-size:15px; color:#111b21; }
+    .ayar-satir:active { background:#f5f6f6; }
+  </style>
+  <div id="modal-ayar" class="modal gizli" onclick="if(event.target===this) ayarModalKapat()" style="align-items:flex-end; padding:0;">
+    <div id="ayar-alt-pencere-icerik" style="background:#ffffff; width:100%; max-width:480px; margin:0 auto; border-radius:18px 18px 0 0; padding:16px 18px 24px; max-height:85dvh; overflow-y:auto; box-shadow:0 -4px 20px rgba(0,0,0,0.18);"></div>
   </div>
+  <script src="/static/ayarlar.js?v=1"></script>
+
 <div id="emoji-tepki-bar" class="gizli">
   <button class="emoji-sec-btn" onclick="mesajaTepkiGonder('❤️')">❤️</button>
   <button class="emoji-sec-btn" onclick="mesajaTepkiGonder('👍')">👍</button>
