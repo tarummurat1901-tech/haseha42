@@ -691,18 +691,26 @@ function mesajCiz(m) {
   if (document.getElementById(`msg-${m.id}`)) return;
   const benim = m.kadi === aktifKul.kadi;
     let ekHtml = "";
-  if (m.dosya_yolu) {
+    if (m.dosya_yolu) {
     const resimMi = /\.(jpg|jpeg|png|gif|webp)$/i.test(m.dosya_yolu);
     const sesMi = /\.(webm|m4a|mp3|ogg|wav)$/i.test(m.dosya_yolu);
+    const apkMi = /\.apk$/i.test(m.dosya_yolu) || /\.apk$/i.test(m.dosya_adi || "");
     if (resimMi) {
       ekHtml = `<a href="${m.dosya_yolu}" target="_blank"><img src="${m.dosya_yolu}"></a>`;
     } else if (sesMi) {
       ekHtml = `<div style="margin-top:6px;"><audio controls preload="metadata" src="${m.dosya_yolu}" style="max-width:230px; height:38px;"></audio></div>`;
+    } else if (apkMi) {
+      const tamUrl = window.location.origin + m.dosya_yolu;
+      const androidMi = /Android/i.test(navigator.userAgent || "");
+      const hedefHref = androidMi
+        ? `intent://${window.location.host}${m.dosya_yolu}#Intent;scheme=https;package=com.android.chrome;end`
+        : tamUrl;
+      ekHtml = `<div style="margin-top:6px;"><a href="${hedefHref}" download="${m.dosya_adi || 'Postaci_HaSeHa.apk'}" style="display:inline-block; background:#00897b; color:#fff; padding:9px 12px; border-radius:8px; text-decoration:none; font-weight:bold;">📲 ${m.dosya_adi || 'Uygulama Paketi'} (İndir ve Kur)</a></div>`;
     } else {
       ekHtml = `<div style="margin-top:5px;"><a href="${m.dosya_yolu}" target="_blank">📎 ${m.dosya_adi}</a></div>`;
     }
   }
-  let icerikHtml = (m.icerik || "").replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#0057b8; text-decoration:underline; font-weight:bold;">$1</a>');
+
   if ((m.icerik || "").startsWith("CANLI_KONUM:")) {
     const link = m.icerik.replace("CANLI_KONUM:", "").trim();
     icerikHtml = `<a href="${link}" target="_blank" style="display:block; background:#ffebee; border:1.5px solid #ef5350; border-radius:10px; padding:10px; color:#b71c1c; text-decoration:none; font-weight:bold;">🔴 Canli Konum Paylasildi<br><span style="font-size:12px; color:#1565c0; text-decoration:underline;">📍 Haritalar Uygulamasinda Acmak Icin Dokunun</span></a>`;
