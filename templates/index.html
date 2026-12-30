@@ -605,8 +605,9 @@ function wsBaglan() {
       }).catch(() => {});
     }
     if (m.oda_kodu === aktifOda) mesajCiz(m);
-  };
+    };
   ws.onclose = () => setTimeout(wsBaglan, 2000);
+}
 wsBaglan();
 
 async function pushAboneligiBaslat() {
