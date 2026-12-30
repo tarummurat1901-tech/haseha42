@@ -241,6 +241,7 @@ function kisiyiEngelle(kadi, ad) {
   if (!ayar.engellenenler.some(x => x.kadi === kadi)) ayar.engellenenler.push({ kadi, ad });
   ayarlariKaydet(ayar); ayarModalKapat();
   if (typeof kisileriFiltrele === "function") kisileriFiltrele("");
+  if (typeof sekmeSec === "function") sekmeSec(typeof aktifUstFiltre !== "undefined" ? aktifUstFiltre : "odalar", true);
 }
 
 function kisiyiSessizeAl(kadi, ad) {
@@ -262,6 +263,7 @@ function kisiEngelKaldir(kadi, ad) {
   ayar.engellenenler = ayar.engellenenler.filter(x => x.kadi !== kadi);
   ayarlariKaydet(ayar); ayarAltEkranAc("engellenenler");
   if (typeof kisileriFiltrele === "function") kisileriFiltrele("");
+  if (typeof sekmeSec === "function") sekmeSec(typeof aktifUstFiltre !== "undefined" ? aktifUstFiltre : "odalar", true);
 }
 
 window.addEventListener("DOMContentLoaded", () => setTimeout(duvarKagidiUygula, 300));
@@ -401,20 +403,3 @@ document.addEventListener("contextmenu", (e) => {
     kisiIslemAltPencereAc(kisi.kadi, kisi.ad);
   }
 });
-function kisiIslemAltPencereAc(kadi, ad) {
-  const modal = document.getElementById("modal-ayar");
-  const icerik = document.getElementById("ayar-alt-pencere-icerik");
-  if (!modal || !icerik) {
-    if (confirm(`${ad} adlı kişiyi engellemek istiyor musunuz?`)) kisiEngelle(kadi, ad);
-    return;
-  }
-  const guvenliAd = (ad || kadi).replace(/'/g, "\\'");
-  icerik.innerHTML = `
-    <div style="width:40px; height:4px; background:#ccc; border-radius:4px; margin:0 auto 12px;"></div>
-    <div style="font-weight:bold; margin-bottom:10px; font-size:15px;">👤 ${ad || kadi}</div>
-    <div class="ayar-satir" onclick="kisiEngelle('${kadi}', '${guvenliAd}'); ayarModalKapat();" style="color:#d32f2f;">
-      <span>🚫 <b>Kişiyi Engelle</b></span><span>›</span>
-    </div>
-    <button class="ikincil" style="margin-top:12px;" onclick="ayarModalKapat()">İptal</button>`;
-  modal.classList.remove("gizli");
-}
