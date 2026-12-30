@@ -896,10 +896,37 @@ def api_cagri_sonlandir():
             bagli_istemciler.pop(istemci, None)
     if hedef_kadi:
                 threading.Thread(target=fcm_iptal_gonder, args=((hedef_kadi,), oda), daemon=True).start()
-    return jsonify({"ok": True})
+        return jsonify({"ok": True})
+
+@app.route("/api/profil_foto_yukle", methods=["POST"])
+def api_profil_foto_yukle():
+    if "dosya" not in request.files:
+        return jsonify({"ok": False, "mesaj": "Fotoğraf seçilmedi."})
+    f = request.files["dosya"]
+    kadi = str(request.form.get("kadi", "")).strip().lower()
+    if not f.filename or not kadi:
+        return jsonify({"ok": False, "mesaj": "Eksik bilgi."})
+    ext = os.path.splitext(f.filename)[1].lower() or ".jpg"
+    dosya_adi = f"profil_{kadi}_{int(time.time())}{ext}"
+    f.save(os.path.join(app.config["UPLOAD_FOLDER"], dosya_adi))
+    return jsonify({"ok": True, "profil_foto": f"/uploads/{dosya_adi}"})
+
+@app.route("/api/hesap_sil", methods=["POST"])
+def api_hesap_sil():
+    veri = request.json or {}
+    kadi = str(veri.get("kadi", "")).strip().lower()
+    if not kadi:
+        return jsonify({"ok": False, "mesaj": "Kullanıcı bulunamadı."})
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("DELETE FROM kullanicilar WHERE LOWER(kullanici_adi)=%s", (kadi,))
+    conn.commit()
+    conn.close()
+    return jsonify({"ok": True, "mesaj": "Hesabınız kalıcı olarak silindi."})
 
 @app.route("/api/apk_yukle", methods=["POST"])
 def api_apk_yukle():
+
     if "dosya" not in request.files:
         return jsonify({"ok": False, "mesaj": "APK dosyasi secilmedi."})
     f = request.files["dosya"]
