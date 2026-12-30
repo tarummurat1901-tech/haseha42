@@ -249,13 +249,15 @@ function kisileriFiltrele(aranan) {
   if (kullananlar.length === 0) {
     html += `<div style="padding:12px 14px; background:#fff; color:#777; font-size:13px;">Uygulamayi kullanan kisi bulunamadi.</div>`;
   } else {
-    kullananlar.forEach(k => {
+        kullananlar.forEach(k => {
+      if (typeof ayarlariGetir === "function" && ayarlariGetir().engellenenler.some(e => e.kadi === k.kadi)) return;
       const ozelKod = "ozel_" + [aktifKul.kadi, k.kadi].sort().join("_");
       const unv = k.unvan ? ` - ${k.unvan}` : "";
+      const guvenliAd = (k.gorunen_ad || k.kadi).replace(/'/g, "\\'");
       html += `
-        <div class="oge" style="background:#f9fdf9;">
-          <span style="flex:1; font-weight:500;" onclick="odayaGir('${ozelKod}', '${k.gorunen_ad}', false)">👤 ${k.gorunen_ad}${unv}</span>
-          <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${k.gorunen_ad}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
+        <div class="oge" style="background:#f9fdf9; user-select:none;" oncontextmenu="event.preventDefault(); if(typeof kisiIslemAltPencereAc==='function') kisiIslemAltPencereAc('${k.kadi}', '${guvenliAd}')" ontouchstart="if(typeof kisiBasiliBaslat==='function') kisiBasiliBaslat('${k.kadi}', '${guvenliAd}')" ontouchend="if(typeof kisiBasiliIptal==='function') kisiBasiliIptal()" ontouchmove="if(typeof kisiBasiliIptal==='function') kisiBasiliIptal()">
+          <span style="flex:1; font-weight:500;" onclick="odayaGir('${ozelKod}', '${guvenliAd}', false)">👤 ${k.gorunen_ad}${unv}</span>
+          <button onclick="event.stopPropagation(); ozelSohbetTemizle('${ozelKod}', '${guvenliAd}')" style="width:auto; background:#ffebee; color:#c62828; padding:6px 10px; margin:0; font-size:13px;" title="Sohbeti Temizle">🗑️</button>
         </div>`;
     });
   }
