@@ -347,7 +347,58 @@ window.addEventListener("load", () => {
     const _origOdayaGir = window.odayaGir;
     window.odayaGir = async function(...args) {
       await _origOdayaGir.apply(this, args);
-      duvarKagidiUygula();
+           duvarKagidiUygula();
     };
   }
 });
+
+let _evrenselBasiliTimer = null;
+let _evrenselBaslangicXY = null;
+
+function _hedefKisiBul(el) {
+  const oge = el && el.closest ? el.closest(".oge") : null;
+  if (!oge) return null;
+  const onclickMetin = oge.getAttribute("onclick") || (oge.querySelector("[onclick]")?.getAttribute("onclick") || "");
+  const m = onclickMetin.match(/odayaGir\(\s*'([^']+)'\s*,\s*'([^']+)'/);
+  if (m && m[1].startsWith("ozel_")) {
+    const parcalar = m[1].replace("ozel_", "").split("_");
+    const benim = (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) ? aktifKul.kadi : "";
+    const karsiKadi = parcalar.find(p => p !== benim) || parcalar[0];
+    return { kadi: karsiKadi, ad: m[2] };
+  }
+  return null;
+}
+
+document.addEventListener("touchstart", (e) => {
+  const kisi = _hedefKisiBul(e.target);
+  if (!kisi) return;
+  const t = e.touches && e.touches[0];
+  _evrenselBaslangicXY = t ? { x: t.clientX, y: t.clientY } : null;
+  clearTimeout(_evrenselBasiliTimer);
+  _evrenselBasiliTimer = setTimeout(() => {
+    kisiIslemAltPencereAc(kisi.kadi, kisi.ad);
+  }, 550);
+}, { passive: true });
+
+document.addEventListener("touchmove", (e) => {
+  if (!_evrenselBasiliTimer || !_evrenselBaslangicXY) return;
+  const t = e.touches && e.touches[0];
+  if (t && (Math.abs(t.clientX - _evrenselBaslangicXY.x) > 12 || Math.abs(t.clientY - _evrenselBaslangicXY.y) > 12)) {
+    clearTimeout(_evrenselBasiliTimer);
+    _evrenselBasiliTimer = null;
+  }
+}, { passive: true });
+
+document.addEventListener("touchend", () => {
+  clearTimeout(_evrenselBasiliTimer);
+  _evrenselBasiliTimer = null;
+}, { passive: true });
+
+document.addEventListener("contextmenu", (e) => {
+  const kisi = _hedefKisiBul(e.target);
+  if (kisi) {
+    e.preventDefault();
+    kisiIslemAltPencereAc(kisi.kadi, kisi.ad);
+  }
+});
+
