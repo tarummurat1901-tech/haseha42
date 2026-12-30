@@ -284,13 +284,6 @@ async function odaOlustur() {
   anaEkraniAc();
 }
 
-function ayarModalAc() {
-  document.getElementById("p-ad").value = aktifKul.gorunen_ad;
-  document.getElementById("p-tel").value = aktifKul.telefon || "";
-  document.getElementById("p-unvan").value = aktifKul.unvan;
-  document.getElementById("modal-ayar").classList.remove("gizli");
-}
-
 async function profilKaydet() {
   const res = await fetch("/api/profil_guncelle", {
     method: "POST", headers: {"Content-Type": "application/json"},
