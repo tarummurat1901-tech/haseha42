@@ -895,9 +895,82 @@ def api_cagri_sonlandir():
         except Exception:
             bagli_istemciler.pop(istemci, None)
     if hedef_kadi:
-        threading.Thread(target=fcm_iptal_gonder, args=([hedef_kadi], oda), daemon=True).start()
+                threading.Thread(target=fcm_iptal_gonder, args=((hedef_kadi,), oda), daemon=True).start()
     return jsonify({"ok": True})
+
+@app.route("/api/apk_yukle", methods=["POST"])
+def api_apk_yukle():
+    if "dosya" not in request.files:
+        return jsonify({"ok": False, "mesaj": "APK dosyasi secilmedi."})
+    f = request.files["dosya"]
+    if not f.filename or not f.filename.lower().endswith(".apk"):
+        return jsonify({"ok": False, "mesaj": "Lutfen gecerli bir .apk dosyasi secin."})
+    hedef_yol = os.path.join(app.config["UPLOAD_FOLDER"], "Postaci_HaSeHa_Guncel.apk")
+    f.save(hedef_yol)
+    return jsonify({
+        "ok": True,
+        "mesaj": "APK sunucuya yuklendi, artik herkese engelsiz gonderilebilir.",
+        "kur_link": request.host_url.rstrip("/") + "/kur"
+    })
+
+
+@app.route("/paket-indir")
+def paket_indir():
+    apk_yol = os.path.join(app.config["UPLOAD_FOLDER"], "Postaci_HaSeHa_Guncel.apk")
+    if not os.path.exists(apk_yol):
+        return "Henuz sunucuya yuklenmis bir APK paketi bulunmuyor.", 404
+    return send_from_directory(
+        app.config["UPLOAD_FOLDER"],
+        "Postaci_HaSeHa_Guncel.apk",
+        as_attachment=True,
+        download_name="Postaci_HaSeHa.apk",
+        mimetype="application/vnd.android.package-archive"
+    )
+
+
+@app.route("/kur")
+def uygulama_kur_sayfasi():
+    apk_yol = os.path.join(app.config["UPLOAD_FOLDER"], "Postaci_HaSeHa_Guncel.apk")
+    apk_hazir = os.path.exists(apk_yol)
+    host_sade = request.host
+    return f"""<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Postacı HaSeHa - Kurulum</title>
+  <style>
+    body {{ font-family: Arial, sans-serif; background: #ece5dd; margin: 0; padding: 20px; display: flex; align-items: center; justify-content: center; min-height: 100vh; }}
+    .kutu {{ background: #fff; border-radius: 16px; padding: 26px 22px; max-width: 380px; width: 100%; text-align: center; box-shadow: 0 6px 20px rgba(0,0,0,0.12); }}
+    .btn {{ display: block; background: #00897b; color: #fff; text-decoration: none; font-weight: bold; padding: 15px; border-radius: 10px; font-size: 16px; margin-top: 16px; }}
+    .alt {{ font-size: 12px; color: #666; margin-top: 14px; line-height: 1.4; }}
+  </style>
+</head>
+<body>
+  <div class="kutu">
+    <div style="font-size:44px;">📲</div>
+    <h2 style="margin:8px 0 4px; color:#075e54;">Postacı HaSeHa</h2>
+    <p style="color:#444; font-size:14px; margin:0 0 10px;">Android Kurulum Paketi Hazır</p>
+    {"<a id='indir-btn' class='btn' href='/paket-indir'>⬇️ Hemen İndir ve Kur</a>" if apk_hazir else "<p style='color:#c62828; font-weight:bold;'>Henüz APK dosyası yüklenmemiş.</p>"}
+    <div class="alt">İndirme otomatik başlamazsa yukarıdaki yeşil butona dokunun. İndikten sonra bildirim çubuğundan dokunup <b>Yükle</b> deyin.</div>
+  </div>
+  <script>
+    (function() {{
+      var ua = navigator.userAgent || "";
+      var apkVar = {"true" if apk_hazir else "false"};
+      if (!apkVar) return;
+      if (/Android/i.test(ua) && /wv|FBAN|FBAV|Instagram|WhatsApp/i.test(ua)) {{
+        window.location.href = "intent://{host_sade}/paket-indir#Intent;scheme=https;package=com.android.chrome;end";
+      }} else {{
+        setTimeout(function() {{ window.location.href = "/paket-indir"; }}, 400);
+      }}
+    }})();
+  </script>
+</body>
+</html>"""
+
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))
     app.run(host="0.0.0.0", port=port, debug=False)
+
