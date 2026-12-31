@@ -18,8 +18,10 @@ function ayarlariGetir() {
 function ayarlariKaydet(yeni) {
   localStorage.setItem(AYAR_ANAHTAR, JSON.stringify(yeni));
 }
+window._ayarKoruma = false;
 
-function ayarModalKapat() {
+function ayarModalKapat(zorla = false) {
+  if (window._ayarKoruma && !zorla) return;
   if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
   document.getElementById("modal-ayar")?.classList.add("gizli");
 }
@@ -30,6 +32,7 @@ function ayarModalPencereAc() {
   document.body.appendChild(modal);
   modal.style.zIndex = "99999";
   modal.classList.remove("gizli");
+  history.pushState({ ayarAna: true }, "");
   ayarAltEkranAc("ana");
 }
 
@@ -48,9 +51,10 @@ window.addEventListener("popstate", (e) => {
   if (window._ayarAltAcik && modal) {
     e.stopImmediatePropagation();
     window._ayarAltAcik = false;
+    window._ayarKoruma = true;
     modal.classList.remove("gizli");
     ayarAltEkranAc("ana");
-    setTimeout(() => { modal.classList.remove("gizli"); }, 50);
+    setTimeout(() => { window._ayarKoruma = false; modal.classList.remove("gizli"); }, 150);
   }
 }, true);
 
