@@ -379,3 +379,37 @@ document.addEventListener("click", (e) => {
     window.odaModalAc();
   }
 }, true);
+(function() {
+  const acHedefOda = (odaKodu, odaAdi) => {
+    if (!odaKodu) return;
+    let deneme = 0;
+    const tmr = setInterval(() => {
+      deneme++;
+      if (typeof aktifKul !== "undefined" && aktifKul && typeof odayaGir === "function" && typeof tumVeri !== "undefined" && tumVeri) {
+        clearInterval(tmr);
+        let ad = odaAdi || "Sohbet";
+        if (String(odaKodu).startsWith("ozel_")) {
+          const benim = String(aktifKul.kadi || "").toLowerCase();
+          const karsi = String(odaKodu).replace("ozel_", "").split("_").find(x => x.toLowerCase() !== benim);
+          const kisi = (tumVeri.kisiler || []).find(k => String(k.kadi || "").toLowerCase() === String(karsi || "").toLowerCase());
+          if (kisi) ad = kisi.ad || kisi.gorunen_ad || kisi.kadi;
+        }
+        odayaGir(odaKodu, ad);
+        history.replaceState({}, "", "/");
+      } else if (deneme > 40) {
+        clearInterval(tmr);
+      }
+    }, 300);
+  };
+
+  const p = new URLSearchParams(window.location.search);
+  if (p.get("oda")) acHedefOda(p.get("oda"), p.get("ad"));
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (e) => {
+      if (e.data?.tip === "bildirim_tiklandi" && e.data.oda_kodu) {
+        acHedefOda(e.data.oda_kodu, e.data.oda_adi);
+      }
+    });
+  }
+})();
