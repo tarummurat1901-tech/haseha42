@@ -304,7 +304,7 @@
   <div id="modal-ayar" class="modal gizli" onclick="if(event.target===this) ayarModalKapat()" style="align-items:flex-end; padding:0;">
     <div id="ayar-alt-pencere-icerik" style="background:#ffffff; width:100%; max-width:480px; margin:0 auto; border-radius:18px 18px 0 0; padding:16px 18px 24px; max-height:85dvh; overflow-y:auto; box-shadow:0 -4px 20px rgba(0,0,0,0.18);"></div>
   </div>
-  <script src="/static/ayarlar.js?v=8"></script>
+  <script src="/static/ayarlar.js?v=9"></script>
 
 <div id="emoji-tepki-bar" class="gizli">
   <button class="emoji-sec-btn" onclick="mesajaTepkiGonder('❤️')">❤️</button>
@@ -429,11 +429,11 @@ function bildirimSesiCal() {
     const secim = ayar.bildirimSesi || "varsayilan";
     if (secim === "sessiz") return;
     if (secim === "ozel" && ayar.ozelSesData) { new Audio(ayar.ozelSesData).play().catch(() => {}); return; }
-    if (["horoz", "muhabbet", "bulbul"].includes(secim)) {
-      new Audio(`/static/${secim}.mp3`).play().catch(() => {});
+    if (["horoz", "muhabbet kuşu", "koyun"].includes(secim)) {
+      new Audio(`/static/${encodeURIComponent(secim)}.mp3`).play().catch(() => {});
       return;
     }
-    sesMotorunuUyandir();
+
     if (!ortakAudioCtx) return;
     const simdi = ortakAudioCtx.currentTime;
     const kalip = secim === "melodi" ? [[523.25, 0, 0.25], [659.25, 0.14, 0.25], [783.99, 0.28, 0.35]] : [[659.25, 0, 0.35], [880.0, 0.14, 0.35]];
