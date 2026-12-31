@@ -425,10 +425,12 @@ document.addEventListener("click", sesMotorunuUyandir, { passive: true });
 
 function bildirimSesiCal() {
   try {
+    const secim = (typeof ayarlariGetir === "function" && ayarlariGetir().bildirimSesi) || "varsayilan";
+    if (secim === "sessiz") return;
     sesMotorunuUyandir();
     if (!ortakAudioCtx) return;
     const simdi = ortakAudioCtx.currentTime;
-    const notalar = [659.25, 880.0];
+    const notalar = secim === "melodi" ? [523.25, 659.25, 783.99] : (secim === "kisa" ? [987.77] : [659.25, 880.0]);
     notalar.forEach((frekans, i) => {
       const osc = ortakAudioCtx.createOscillator();
       const gain = ortakAudioCtx.createGain();
