@@ -425,26 +425,32 @@ document.addEventListener("click", sesMotorunuUyandir, { passive: true });
 
 function bildirimSesiCal() {
   try {
-    const secim = (typeof ayarlariGetir === "function" && ayarlariGetir().bildirimSesi) || "varsayilan";
+    const ayar = (typeof ayarlariGetir === "function" && ayarlariGetir()) || {};
+    const secim = ayar.bildirimSesi || "varsayilan";
     if (secim === "sessiz") return;
+    if (secim === "ozel" && ayar.ozelSesData) { new Audio(ayar.ozelSesData).play().catch(() => {}); return; }
     sesMotorunuUyandir();
     if (!ortakAudioCtx) return;
     const simdi = ortakAudioCtx.currentTime;
-    const notalar = secim === "melodi" ? [523.25, 659.25, 783.99] : (secim === "kisa" ? [987.77] : [659.25, 880.0]);
-    notalar.forEach((frekans, i) => {
-      const osc = ortakAudioCtx.createOscillator();
-      const gain = ortakAudioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(frekans, simdi + i * 0.14);
-      gain.gain.setValueAtTime(0.45, simdi + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.001, simdi + i * 0.14 + 0.35);
-      osc.connect(gain);
-      gain.connect(ortakAudioCtx.destination);
-      osc.start(simdi + i * 0.14);
-      osc.stop(simdi + i * 0.14 + 0.36);
+    const kalip = {
+      horoz: [[440, 0, 0.14], [587.3, 0.15, 0.16], [784, 0.32, 0.18], [987.8, 0.52, 0.55]],
+      muhabbet: [[2200, 0, 0.06], [2800, 0.07, 0.06], [2400, 0.15, 0.07], [3100, 0.24, 0.08], [2600, 0.34, 0.07]],
+      bulbul: [[1600, 0, 0.12], [2100, 0.14, 0.1], [1850, 0.26, 0.12], [2500, 0.4, 0.15], [2200, 0.57, 0.22]],
+      melodi: [[523.25, 0, 0.25], [659.25, 0.14, 0.25], [783.99, 0.28, 0.35]],
+      varsayilan: [[659.25, 0, 0.35], [880.0, 0.14, 0.35]]
+    }[secim] || [[659.25, 0, 0.35], [880.0, 0.14, 0.35]];
+    kalip.forEach(([f, t, d]) => {
+      const osc = ortakAudioCtx.createOscillator(), gain = ortakAudioCtx.createGain();
+      osc.type = secim === "horoz" ? "sawtooth" : (secim === "muhabbet" || secim === "bulbul" ? "sine" : "triangle");
+      osc.frequency.setValueAtTime(f, simdi + t);
+      gain.gain.setValueAtTime(0.4, simdi + t);
+      gain.gain.exponentialRampToValueAtTime(0.001, simdi + t + d);
+      osc.connect(gain); gain.connect(ortakAudioCtx.destination);
+      osc.start(simdi + t); osc.stop(simdi + t + d + 0.02);
     });
   } catch (e) {}
 }
+
 
 const gosterilenBildirimIdleri = new Set();
 
