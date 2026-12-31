@@ -118,6 +118,9 @@ function bildirimAyarPencereAc() {
   const ayar = ayarlariGetir();
   const sesler = [
     ["varsayilan", "🔔 Varsayılan Bildirim"],
+    ["melodi1", "🎵 Dijital Melodi 1"],
+    ["melodi2", "🎶 Dijital Melodi 2"],
+    ["melodi3", "🎼 Dijital Melodi 3"],
     ["horoz", "🐓 Horoz Sesi"],
     ["kus", "🐦 Muhabbet Kuşu"],
     ["koyun", "🐑 Koyun Sesi"],
@@ -131,16 +134,33 @@ function bildirimAyarPencereAc() {
     `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
 }
 
+function dijitalMelodiCal(kod) {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const notalar = kod === "melodi1" ? [523, 659, 784] : (kod === "melodi2" ? [440, 554, 659, 880] : [587, 740, 880]);
+    notalar.forEach((f, i) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      g.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.14);
+      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.13);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(ctx.currentTime + i * 0.14); o.stop(ctx.currentTime + i * 0.14 + 0.14);
+    });
+  } catch (e) {}
+}
+
 function bildirimSesiSec(kod) {
   const ayar = ayarlariGetir();
   ayar.bildirimSesi = kod;
   ayarlariKaydet(ayar);
   bildirimAyarPencereAc();
   bildirimSesiDurdur();
-  const dosyaMap = { horoz: "/static/horoz.mp3", kus: "/static/muhabbet kusu.mp3", koyun: "/static/koyun.mp3" };
+  const dosyaMap = { horoz: "/static/horoz.mp3", kus: "/static/muhabbet%20ku%C5%9Fu.mp3", koyun: "/static/koyun.mp3" };
   if (dosyaMap[kod]) {
     window._aktifSesObj = new Audio(dosyaMap[kod]);
     window._aktifSesObj.play().catch(() => {});
+  } else if (kod.startsWith("melodi")) {
+    dijitalMelodiCal(kod);
   }
 }
 
