@@ -302,7 +302,7 @@
   <div id="modal-ayar" class="modal gizli" onclick="if(event.target===this) ayarModalKapat()" style="align-items:flex-end; padding:0;">
     <div id="ayar-alt-pencere-icerik" style="background:#ffffff; width:100%; max-width:480px; margin:0 auto; border-radius:18px 18px 0 0; padding:16px 18px 24px; max-height:85dvh; overflow-y:auto; box-shadow:0 -4px 20px rgba(0,0,0,0.18);"></div>
   </div>
-  <script src="/static/ayarlar.js?v=1"></script>
+  <script src="/static/ayarlar.js?v=19"></script>
 
 <div id="emoji-tepki-bar" class="gizli">
   <button class="emoji-sec-btn" onclick="mesajaTepkiGonder('❤️')">❤️</button>
@@ -468,7 +468,13 @@ function telefonBildirimiGoster(baslik, metin, odaKodu = "", odaAdi = "", mesajI
   if (mesajId !== null && mesajId !== undefined) {
     if (gosterilenBildirimIdleri.has(Number(mesajId))) return;
     gosterilenBildirimIdleri.add(Number(mesajId));
+  } else if (!metin && !baslik) {
+    return;
   }
+  const imza = `${odaKodu}_${mesajId || metin}`;
+  window._sonBildirimImzalari = window._sonBildirimImzalari || {};
+  if (window._sonBildirimImzalari[imza] && Date.now() - window._sonBildirimImzalari[imza] < 10000) return;
+  window._sonBildirimImzalari[imza] = Date.now();
   const sessizMi = typeof ayarlariGetir === "function" && (ayarlariGetir().sessizeAlinanlar || []).some(k => String(odaKodu).startsWith("ozel_") && String(odaKodu).split("_").includes(k));
   if (!sessizMi) bildirimSesiCal();
 
