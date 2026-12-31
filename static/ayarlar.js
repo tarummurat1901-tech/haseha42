@@ -345,11 +345,9 @@ document.addEventListener("click", (e) => {
     e.preventDefault();
     e.stopPropagation();
     ayarModalPencereAc();
-   } else if (oc.includes("odaModalAc") || metin.includes("Yeni Grup / Gizli Oda")) {
+  } else if (oc.includes("odaModalAc") || metin.includes("Yeni Grup / Gizli Oda")) {
     e.preventDefault();
     e.stopPropagation();
     window.odaModalAc();
   }
 }, true);
-
-
