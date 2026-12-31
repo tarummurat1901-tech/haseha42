@@ -1,7 +1,7 @@
 const AYAR_ANAHTAR = "haseha_ayarlar_v1";
 
 function ayarlariGetir() {
-  const varsayilan = { duvarKagidi: "", otomatikIndirme: "wifi", galeriyeKaydet: false, engellenenler: [], sessizeAlinanlar: [] };
+  const varsayilan = { duvarKagidi: "", otomatikIndirme: "wifi", galeriyeKaydet: false, engellenenler: [], sessizeAlinanlar: [], bildirimSesi: "varsayilan" };
   try {
     return Object.assign(varsayilan, JSON.parse(localStorage.getItem(AYAR_ANAHTAR) || "{}"));
   } catch (e) { return varsayilan; }
@@ -30,7 +30,7 @@ function ayarAltEkranAc(ekran) {
       <div style="width:40px; height:4px; background:#ccc; border-radius:4px; margin:0 auto 12px;"></div>
       <div class="ayar-satir" onclick="ayarAltEkranAc('ayarlar')"><span>🛠️ <b>Ayarlar</b></span><span>›</span></div>
       <div class="ayar-satir" onclick="alert('İletişim bilgileri sonraki adımda eklenecek.')"><span>📇 <b>İletişim bilgileri</b></span><span>›</span></div>
-      <div class="ayar-satir" onclick="alert('Bildirim ayarı sonraki adımda eklenecek.')"><span>🔔 <b>Bildirim ayarı</b></span><span>›</span></div>
+      <div class="ayar-satir" onclick="bildirimAyarPencereAc()"><span>🔔 <b>Bildirim ayarı</b></span><span>›</span></div>
       <button class="ikincil" style="margin-top:12px;" onclick="ayarModalKapat()">Kapat</button>`;
   } else if (ekran === "ayarlar") {
     icerik.innerHTML = `
@@ -403,3 +403,20 @@ document.addEventListener("contextmenu", (e) => {
     kisiIslemAltPencereAc(kisi.kadi, kisi.ad);
   }
 });
+function bildirimAyarPencereAc() {
+  const icerik = document.getElementById("ayar-alt-pencere-icerik");
+  const ayar = ayarlariGetir();
+  const sesler = [["varsayilan", "🔔 Varsayılan (Çift Ton)"], ["melodi", "🎵 Yumuşak Melodi"], ["kisa", "⚡ Kısa Bip"], ["sessiz", "🔇 Sessiz"]];
+  icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+    <button onclick="ayarAltEkranAc('ana')" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
+    <b>🔔 Bildirim Sesi</b></div>` +
+    sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("");
+}
+
+function bildirimSesiSec(kod) {
+  const ayar = ayarlariGetir();
+  ayar.bildirimSesi = kod;
+  ayarlariKaydet(ayar);
+  bildirimAyarPencereAc();
+  if (kod !== "sessiz" && typeof bildirimSesiCal === "function") bildirimSesiCal();
+}
