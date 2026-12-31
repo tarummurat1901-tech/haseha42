@@ -42,17 +42,37 @@ window.odaModalAc = function() {
   modal.classList.remove("gizli");
 };
 
+window._ayarAltAcik = false;
+window.addEventListener("popstate", () => {
+  const modal = document.getElementById("modal-ayar");
+  if (window._ayarAltAcik && modal && !modal.classList.contains("gizli")) {
+    window._ayarAltAcik = false;
+    ayarAltEkranAc("ana");
+  }
+});
+
 function ayarAltEkranAc(ekran) {
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
   if (!icerik) return;
   if (ekran === "ana") {
+    window._ayarAltAcik = false;
+    if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
     icerik.innerHTML = `<div style="font-weight:bold; font-size:16px; margin-bottom:12px;">⚙️ Ayarlar</div>
-      <div class="ayar-satir" onclick="iletisimBilgileriPencereAc()"><span>📇 <b>İletişim bilgileri</b></span><span>›</span></div>
-      <div class="ayar-satir" onclick="bildirimAyarPencereAc()"><span>🔔 <b>Bildirim ayarı</b></span><span>›</span></div>
-      <div class="ayar-satir" onclick="engellenenlerPencereAc()"><span>🚫 <b>Engellenenler</b></span><span>›</span></div>
+      <div class="ayar-satir" onclick="ayarAltSayfaGecis('iletisim')"><span>📇 <b>İletişim bilgileri</b></span><span>›</span></div>
+      <div class="ayar-satir" onclick="ayarAltSayfaGecis('bildirim')"><span>🔔 <b>Bildirim ayarı</b></span><span>›</span></div>
+      <div class="ayar-satir" onclick="ayarAltSayfaGecis('engellenenler')"><span>🚫 <b>Engellenenler</b></span><span>›</span></div>
       <button class="ikincil" style="margin-top:12px;" onclick="ayarModalKapat()">Kapat</button>`;
   }
 }
+
+function ayarAltSayfaGecis(alt) {
+  window._ayarAltAcik = true;
+  history.pushState({ ayarAlt: alt }, "");
+  if (alt === "iletisim") iletisimBilgileriPencereAc();
+  else if (alt === "bildirim") bildirimAyarPencereAc();
+  else if (alt === "engellenenler") engellenenlerPencereAc();
+}
+
 function engellenenlerPencereAc() {
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
   if (!icerik) return;
