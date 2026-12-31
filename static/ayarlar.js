@@ -522,4 +522,19 @@ async function yeniSohbetRehberGuncelle() {
     if (el) el.innerHTML = "<span style='color:#d32f2f;'>⚠️ <b>Yapılamadı: Bağlantı hatası</b></span>";
   }
 }
+window.addEventListener("DOMContentLoaded", () => {
+  window.ayarModalAc = () => { if (typeof ayarModalPencereAc === "function") ayarModalPencereAc(); };
+  window.odaModalAc = () => { document.getElementById("modal-oda")?.classList.remove("gizli"); };
+
+  const altYaz = document.querySelector(".alt-yaz");
+  if (altYaz) {
+    altYaz.style.flexWrap = "wrap";
+    const imza = Array.from(altYaz.querySelectorAll("div")).find(d => d.textContent.includes("HaSeHa 42"));
+    if (imza) {
+      imza.style.width = "100%";
+      imza.style.textAlign = "center";
+      altYaz.after(imza);
+    }
+  }
+});
 
