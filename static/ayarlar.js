@@ -327,7 +327,7 @@ function _arayuzDuzelt() {
   if (dahaFazla) {
     dahaFazla.querySelectorAll("button").forEach(btn => {
       if (btn.textContent.includes("Ayarlar")) btn.onclick = ayarModalPencereAc;
-      if (btn.textContent.includes("Yeni Grup")) btn.onclick = () => document.getElementById("modal-oda")?.classList.remove("gizli");
+      if (btn.textContent.includes("Yeni Grup")) btn.onclick = window.odaModalAc;
     });
   }
 }
