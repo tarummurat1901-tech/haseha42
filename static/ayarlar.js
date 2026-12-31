@@ -457,6 +457,10 @@ function ozelBildirimSesiYukle() {
       ayar.ozelSesAd = f.name.slice(0, 18);
       ayarlariKaydet(ayar);
       bildirimAyarPencereAc();
-      if (typeof bildirimSesiCal === "function") bildirimSesiCal();
+         if (typeof bildirimSesiCal === "function") bildirimSesiCal();
     };
-    
+  };
+  inp.click();
+}
+
+
