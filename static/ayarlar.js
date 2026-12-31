@@ -223,15 +223,17 @@ function kisiBasiliIptal() { clearTimeout(_kisiBasiliT); }
 function engelBasiliBaslat(kadi, ad) { _engelBasiliT = setTimeout(() => engelKaldirMenuAc(kadi, ad), 600); }
 function engelBasiliIptal() { clearTimeout(_engelBasiliT); }
 
-function kisiIslemAltPencereAc(kadi, ad) {
+function kisiIslemAltPencereAc(kadi, ad, odaKodu = "") {
   const modal = document.getElementById("modal-ayar");
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
   if (!modal || !icerik) return;
   const sessiz = ayarlariGetir().sessizeAlinanlar.includes(kadi);
+  const gAd = ad.replace(/'/g, "\\'");
   modal.classList.remove("gizli");
   icerik.innerHTML = `<div style="font-weight:bold; margin-bottom:10px;">👤 ${ad}</div>
-    <div class="ayar-satir" onclick="kisiyiEngelle('${kadi}','${ad.replace(/'/g, "\\'")}')"><span style="color:#d32f2f;">🚫 <b>Engelle</b></span></div>
-    <div class="ayar-satir" onclick="kisiyiSessizeAl('${kadi}','${ad.replace(/'/g, "\\'")}')"><span>🔇 <b>${sessiz ? 'Sesi Aç' : 'Sessize Al'}</b></span></div>
+    <div class="ayar-satir" onclick="kisiyiSessizeAl('${kadi}','${gAd}')"><span>🔇 <b>Sessize Al</b></span><span style="color:#00a884; font-weight:bold;">${sessiz ? "✓" : ""}</span></div>
+    <div class="ayar-satir" onclick="kisiyiEngelle('${kadi}','${gAd}')"><span style="color:#d32f2f;">🚫 <b>Engelle</b></span></div>
+    <div class="ayar-satir" onclick="kisiSohbetiniSil('${kadi}','${odaKodu}')"><span style="color:#d32f2f;">🗑️ <b>Sohbeti Sil</b></span></div>
     <button class="ikincil" style="margin-top:10px;" onclick="ayarModalKapat()">İptal</button>`;
 }
 
@@ -248,6 +250,16 @@ function kisiyiSessizeAl(kadi, ad) {
   const i = ayar.sessizeAlinanlar.indexOf(kadi);
   if (i >= 0) ayar.sessizeAlinanlar.splice(i, 1); else ayar.sessizeAlinanlar.push(kadi);
   ayarlariKaydet(ayar); ayarModalKapat();
+  if (typeof sekmeSec === "function") sekmeSec(typeof aktifUstFiltre !== "undefined" ? aktifUstFiltre : "odalar", true);
+}
+
+async function kisiSohbetiniSil(kadi, odaKodu) {
+  ayarModalKapat();
+  const hedefOda = odaKodu || (typeof tumVeri !== "undefined" && (tumVeri.odalar || []).find(o => String(o.oda_kodu).startsWith("ozel_") && String(o.oda_kodu).split("_").includes(kadi))?.oda_kodu) || "";
+  if (!hedefOda || typeof sohbetiSil !== "function") return alert("Silinecek sohbet geçmişi bulunamadı.");
+  aktifOda = hedefOda;
+  await sohbetiSil();
+  aktifOda = null;
 }
 
 function engelKaldirMenuAc(kadi, ad) {
@@ -365,7 +377,7 @@ function _hedefKisiBul(el) {
     const parcalar = m[1].replace("ozel_", "").split("_");
     const benim = (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) ? aktifKul.kadi : "";
     const karsiKadi = parcalar.find(p => p !== benim) || parcalar[0];
-    return { kadi: karsiKadi, ad: m[2] };
+    return { kadi: karsiKadi, ad: m[2], oda: m[1] };
   }
   return null;
 }
@@ -377,7 +389,7 @@ document.addEventListener("touchstart", (e) => {
   _evrenselBaslangicXY = t ? { x: t.clientX, y: t.clientY } : null;
   clearTimeout(_evrenselBasiliTimer);
   _evrenselBasiliTimer = setTimeout(() => {
-    kisiIslemAltPencereAc(kisi.kadi, kisi.ad);
+    kisiIslemAltPencereAc(kisi.kadi, kisi.ad, kisi.oda || "");
   }, 550);
 }, { passive: true });
 
@@ -399,7 +411,7 @@ document.addEventListener("contextmenu", (e) => {
   const kisi = _hedefKisiBul(e.target);
   if (kisi) {
     e.preventDefault();
-    kisiIslemAltPencereAc(kisi.kadi, kisi.ad);
+    kisiIslemAltPencereAc(kisi.kadi, kisi.ad, kisi.oda || "");
   }
 });
 function bildirimAyarPencereAc() {
@@ -447,10 +459,4 @@ function ozelBildirimSesiYukle() {
       bildirimAyarPencereAc();
       if (typeof bildirimSesiCal === "function") bildirimSesiCal();
     };
-function kisiyiSessizeAl(kadi, ad) {
-  const ayar = ayarlariGetir();
-  const i = ayar.sessizeAlinanlar.indexOf(kadi);
-  if (i >= 0) ayar.sessizeAlinanlar.splice(i, 1); else ayar.sessizeAlinanlar.push(kadi);
-  ayarlariKaydet(ayar); ayarModalKapat();
-  if (typeof sekmeSec === "function") sekmeSec(typeof aktifUstFiltre !== "undefined" ? aktifUstFiltre : "odalar", true);
-}
+    
