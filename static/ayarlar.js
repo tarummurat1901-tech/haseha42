@@ -447,7 +447,10 @@ function ozelBildirimSesiYukle() {
       bildirimAyarPencereAc();
       if (typeof bildirimSesiCal === "function") bildirimSesiCal();
     };
-    r.readAsDataURL(f);
-  };
-  inp.click();
+function kisiyiSessizeAl(kadi, ad) {
+  const ayar = ayarlariGetir();
+  const i = ayar.sessizeAlinanlar.indexOf(kadi);
+  if (i >= 0) ayar.sessizeAlinanlar.splice(i, 1); else ayar.sessizeAlinanlar.push(kadi);
+  ayarlariKaydet(ayar); ayarModalKapat();
+  if (typeof sekmeSec === "function") sekmeSec(typeof aktifUstFiltre !== "undefined" ? aktifUstFiltre : "odalar", true);
 }
