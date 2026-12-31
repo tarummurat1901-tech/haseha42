@@ -834,10 +834,10 @@ window.__canliVeriCek = async function() {
       if (anaEkran && !anaEkran.classList.contains("gizli") && !window._aramaSecimModu) {
         const suankiAlt = (typeof aktifAltSekme !== "undefined") ? aktifAltSekme : "sohbetler";
         const suankiUst = (typeof aktifUstFiltre !== "undefined") ? aktifUstFiltre : "odalar";
-        if (suankiAlt === "aramalar") {
-          altMenuSec("aramalar");
-        } else {
-          const aramaKutusu = document.getElementById("bip-arama-kutusu");
+               if (suankiAlt === "aramalar") {
+               } else {
+
+        const aramaKutusu = document.getElementById("bip-arama-kutusu");
           if (!aramaKutusu || !aramaKutusu.value.trim()) {
             sekmeSec(suankiUst, true);
           }
