@@ -841,10 +841,10 @@ window.__sohbetKayanGuncelle = function() {
   } else {
     kayanEl.innerText = "💬 Grup Sohbeti";
     const yazEl = document.getElementById("sohbet-yaziyor-durum");
-    if (yazEl) yazEl.style.display = "none";
+        if (yazEl) yazEl.style.display = "none";
   }
+};
 window.__canliVeriCek = async function() {
-  if (document.hidden) return;
   if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
   try {
     const r = await fetch(`/api/veriler?kadi=${encodeURIComponent(aktifKul.kadi)}&_t=${Date.now()}`, { cache: "no-store" });
