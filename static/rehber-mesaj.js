@@ -796,17 +796,36 @@ function mesajGonder() {
 
 async function dosyaGonder(inputId) {
   const inp = document.getElementById(inputId);
-  const dosya = inp.files[0];
+  const dosya = inp?.files?.[0];
+  if (!dosya) return;
+  const modal = document.getElementById("modal-ayar");
+  const icerikKutu = document.getElementById("ayar-alt-pencere-icerik");
+  if (!modal || !icerikKutu) return;
+  const resimMi = dosya.type.startsWith("image/");
+  const onizleme = resimMi ? `<img src="${URL.createObjectURL(dosya)}" style="max-height:180px; max-width:100%; border-radius:8px; margin-bottom:10px; object-fit:contain;">` : `<div style="padding:14px; background:#f0f2f5; border-radius:8px; margin-bottom:10px;">📄 <b>${dosya.name}</b></div>`;
+  modal.classList.remove("gizli");
+  icerikKutu.innerHTML = `<div style="text-align:center;">${onizleme}</div>
+    <input type="text" id="medya-aciklama-inp" placeholder="Açıklama veya bilgi yazın (isteğe bağlı)..." style="margin-bottom:10px;">
+    <div style="display:flex; gap:8px;">
+      <button class="ikincil" onclick="document.getElementById('${inputId}').value=''; ayarModalKapat();">İptal</button>
+      <button onclick="medyaAciklamaIleGonder('${inputId}')">Gönder ➤</button>
+    </div>`;
+}
+
+async function medyaAciklamaIleGonder(inputId) {
+  const inp = document.getElementById(inputId);
+  const dosya = inp?.files?.[0];
+  const aciklama = (document.getElementById("medya-aciklama-inp")?.value || "").trim();
+  ayarModalKapat();
   if (!dosya) return;
   const fd = new FormData();
   fd.append("dosya", dosya);
-  const res = await fetch("/api/dosya_yukle", {method: "POST", body: fd});
+  const res = await fetch("/api/dosya_yukle", { method: "POST", body: fd });
   const d = await res.json();
   inp.value = "";
   if (!d.ok) return alert(d.mesaj);
-    const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
   if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: "", dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu}));
+    ws.send(JSON.stringify({ tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: aciklama, dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu }));
   }
 }
-
