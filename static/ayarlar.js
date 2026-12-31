@@ -406,11 +406,20 @@ document.addEventListener("contextmenu", (e) => {
 function bildirimAyarPencereAc() {
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
   const ayar = ayarlariGetir();
-  const sesler = [["varsayilan", "🔔 Varsayılan (Çift Ton)"], ["melodi", "🎵 Yumuşak Melodi"], ["kisa", "⚡ Kısa Bip"], ["sessiz", "🔇 Sessiz"]];
-  icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:12px;">
+  const sesler = [
+    ["varsayilan", "🔔 Varsayılan (Çift Ton)"],
+    ["horoz", "🐓 Horoz Ötüşü"],
+    ["muhabbet", "🦜 Muhabbet Kuşu"],
+    ["bulbul", "🐦 Bülbül Sesi"],
+    ["melodi", "🎵 Yumuşak Melodi"],
+    ["sessiz", "🔇 Sessiz"]
+  ];
+  const ozelAd = ayar.ozelSesAd ? ` (${ayar.ozelSesAd})` : "";
+  icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
     <button onclick="ayarAltEkranAc('ana')" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
     <b>🔔 Bildirim Sesi</b></div>` +
-    sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("");
+    sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("") +
+    `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
 }
 
 function bildirimSesiSec(kod) {
@@ -419,4 +428,26 @@ function bildirimSesiSec(kod) {
   ayarlariKaydet(ayar);
   bildirimAyarPencereAc();
   if (kod !== "sessiz" && typeof bildirimSesiCal === "function") bildirimSesiCal();
+}
+
+function ozelBildirimSesiYukle() {
+  const inp = document.createElement("input");
+  inp.type = "file"; inp.accept = "audio/*";
+  inp.onchange = () => {
+    const f = inp.files && inp.files[0];
+    if (!f) return;
+    if (f.size > 1500000) return alert("Ses dosyası en fazla 1.5 MB olmalıdır.");
+    const r = new FileReader();
+    r.onload = () => {
+      const ayar = ayarlariGetir();
+      ayar.bildirimSesi = "ozel";
+      ayar.ozelSesData = r.result;
+      ayar.ozelSesAd = f.name.slice(0, 18);
+      ayarlariKaydet(ayar);
+      bildirimAyarPencereAc();
+      if (typeof bildirimSesiCal === "function") bildirimSesiCal();
+    };
+    r.readAsDataURL(f);
+  };
+  inp.click();
 }
