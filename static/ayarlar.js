@@ -409,8 +409,8 @@ function bildirimAyarPencereAc() {
   const sesler = [
     ["varsayilan", "🔔 Varsayılan (Çift Ton)"],
     ["horoz", "🐓 Horoz Ötüşü"],
-    ["muhabbet", "🦜 Muhabbet Kuşu"],
-    ["bulbul", "🐦 Bülbül Sesi"],
+    ["muhabbet kuşu", "🦜 Muhabbet Kuşu"],
+    ["koyun", "🐑 Koyun Sesi"],
     ["melodi", "🎵 Yumuşak Melodi"],
     ["sessiz", "🔇 Sessiz"]
   ];
@@ -418,6 +418,10 @@ function bildirimAyarPencereAc() {
   icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
     <button onclick="ayarAltEkranAc('ana')" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
     <b>🔔 Bildirim Sesi</b></div>` +
+    sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("") +
+    `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
+}
+
     sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("") +
     `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
 }
