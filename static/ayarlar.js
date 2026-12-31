@@ -173,15 +173,19 @@ function bildirimSesiSec(kod) {
   ayarlariKaydet(ayar);
   bildirimAyarPencereAc();
   bildirimSesiDurdur();
-  const dosyaMap = { horoz: "/static/horoz.mp3", kus: "/static/muhabbet%20ku%C5%9Fu.mp3", koyun: "/static/koyun.mp3" };
+  const dosyaMap = {
+    melodi1: "/static/melodi1.mp3",
+    melodi2: "/static/melodi2.mp3",
+    melodi3: "/static/melodi3.mp3",
+    horoz: "/static/horoz.mp3",
+    kus: "/static/muhabbet%20ku%C5%9Fu.mp3",
+    koyun: "/static/koyun.mp3"
+  };
   if (dosyaMap[kod]) {
     window._aktifSesObj = new Audio(dosyaMap[kod]);
     window._aktifSesObj.play().catch(() => {});
-  } else if (kod.startsWith("melodi")) {
-    dijitalMelodiCal(kod);
   }
 }
-
 function ozelBildirimSesiYukle() {
   const inp = document.createElement("input");
   inp.type = "file";
