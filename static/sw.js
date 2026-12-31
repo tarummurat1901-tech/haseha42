@@ -90,14 +90,17 @@ self.addEventListener("notificationclick", (event) => {
     return;
   }
 
-  const hedefUrl = veri.oda_kodu ? `/?oda=${encodeURIComponent(veri.oda_kodu)}&ad=${encodeURIComponent(veri.oda_adi || "Sohbet")}` : "/";
+    const odaKodu = veri.oda_kodu || veri.oda || "";
+  const odaAdi = veri.oda_adi || veri.gonderen_ad || veri.gonderen || "Sohbet";
+  const hedefUrl = odaKodu ? `/?oda=${encodeURIComponent(odaKodu)}&ad=${encodeURIComponent(odaAdi)}` : "/";
   event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then((pencereListesi) => {
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (pencereListesi) => {
       for (const pencere of pencereListesi) {
         if ("focus" in pencere) {
-          pencere.focus();
-          if (veri.oda_kodu) {
-            pencere.postMessage({ tip: "bildirim_tiklandi", oda_kodu: veri.oda_kodu, oda_adi: veri.oda_adi || "Sohbet" });
+          await pencere.focus();
+          if (odaKodu) {
+            pencere.postMessage({ tip: "bildirim_tiklandi", oda_kodu: odaKodu, oda_adi: odaAdi });
+            if ("navigate" in pencere) return pencere.navigate(hedefUrl);
           }
           return;
         }
@@ -106,5 +109,6 @@ self.addEventListener("notificationclick", (event) => {
         return clients.openWindow(hedefUrl);
       }
     })
+ 
   );
 });
