@@ -330,13 +330,18 @@ if (document.readyState === "loading") {
   _arayuzDuzelt();
 }
 document.addEventListener("click", (e) => {
-  const btn = e.target.closest("#daha-fazla-alani button");
-  if (!btn) return;
-  if (btn.textContent.includes("Ayarlar")) {
+  const tiklanan = e.target.closest("button, .ayar-satir, div[onclick]");
+  if (!tiklanan) return;
+  const metin = (tiklanan.textContent || "").trim();
+  const oc = tiklanan.getAttribute("onclick") || "";
+  if (oc.includes("ayarModalAc") || (metin.includes("Ayarlar") && !tiklanan.closest("#modal-ayar"))) {
     e.preventDefault();
+    e.stopPropagation();
     ayarModalPencereAc();
-  } else if (btn.textContent.includes("Yeni Grup")) {
+  } else if (oc.includes("odaModalAc") || metin.includes("Yeni Grup / Gizli Oda")) {
     e.preventDefault();
+    e.stopPropagation();
     document.getElementById("modal-oda")?.classList.remove("gizli");
   }
-});
+}, true);
+
