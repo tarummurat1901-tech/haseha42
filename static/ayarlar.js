@@ -328,8 +328,9 @@ function _arayuzDuzelt() {
     dahaFazla.querySelectorAll("button").forEach(btn => {
       if (btn.textContent.includes("Ayarlar")) btn.setAttribute("onclick", "ayarModalPencereAc()");
       if (btn.textContent.includes("Yeni Grup")) btn.setAttribute("onclick", "odaModalAc()");
-    });
+        });
   }
+}
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", _arayuzDuzelt);
