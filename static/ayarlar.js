@@ -27,13 +27,19 @@ function ayarModalKapat() {
 function ayarModalPencereAc() {
   const modal = document.getElementById("modal-ayar");
   if (!modal) return;
+  document.body.appendChild(modal);
+  modal.style.zIndex = "99999";
   modal.classList.remove("gizli");
   ayarAltEkranAc("ana");
 }
 
 window.ayarModalAc = ayarModalPencereAc;
 window.odaModalAc = function() {
-  document.getElementById("modal-oda")?.classList.remove("gizli");
+  const modal = document.getElementById("modal-oda");
+  if (!modal) return;
+  document.body.appendChild(modal);
+  modal.style.zIndex = "99999";
+  modal.classList.remove("gizli");
 };
 
 function ayarAltEkranAc(ekran) {
