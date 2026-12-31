@@ -468,7 +468,7 @@ function iletisimBilgileriPencereAc() {
   icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
     <button onclick="ayarAltEkranAc('ana')" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
     <b>📇 İletişim Bilgileri</b></div>
-    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberAktarBaslat==='function') rehberAktarBaslat();" style="background:#f0fdf4; border-radius:8px; margin-bottom:10px;"><span>🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
+    <div class="ayar-satir" onclick="iletisimRehberGuncelle()" style="background:#f0fdf4; border-radius:8px; margin-bottom:10px;"><span id="rehber-guncelle-yazi">🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
     <input type="text" id="iletisim-ara-inp" oninput="iletisimListesiCiz(this.value)" placeholder="İsim veya telefon ara..." style="margin-bottom:10px;">
     <div id="iletisim-kisi-liste" style="max-height:50vh; overflow-y:auto;"></div>`;
   iletisimListesiCiz("");
@@ -488,6 +488,25 @@ function iletisimListesiCiz(q) {
       <div><div><b>${k.ad || k.kadi}</b></div><div style="font-size:12px; color:#667781;">📞 ${k.telefon || "Numara kayıtlı değil"}</div></div>
       <span style="color:#00a884; font-weight:bold;">💬</span></div>`;
   }).join("") : `<div style="color:#8696a0; text-align:center; padding:16px;">Kayıtlı kişi bulunamadı.</div>`;
+}
+async function iletisimRehberGuncelle() {
+  const yazi = document.getElementById("rehber-guncelle-yazi");
+  if (yazi) yazi.innerHTML = "⏳ <b>Güncelleniyor...</b>";
+  if (typeof anaEkraniAc === "function") await anaEkraniAc(true);
+  iletisimListesiCiz(document.getElementById("iletisim-ara-inp")?.value || "");
+  if (yazi) yazi.innerHTML = "✅ <b>Güncellendi (Tekrar Eşitle)</b>";
+  if (typeof rehberAktarBaslat === "function") rehberAktarBaslat();
+}
+
+function yeniSohbetMenuAc() {
+  const modal = document.getElementById("modal-ayar");
+  const icerik = document.getElementById("ayar-alt-pencere-icerik");
+  if (!modal || !icerik) return;
+  modal.classList.remove("gizli");
+  icerik.innerHTML = `<div style="font-weight:bold; margin-bottom:10px;">💬 Yeni Sohbet & Rehber</div>
+    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof anaEkraniAc==='function') anaEkraniAc(true); if(typeof rehberAktarBaslat==='function') rehberAktarBaslat();" style="background:#f0fdf4; border-radius:8px; margin-bottom:8px;"><span>🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
+    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberdenYeniSohbetAc==='function') rehberdenYeniSohbetAc();"><span>👤 <b>Rehberden Kişi Seç / Yeni Sohbet</b></span><span>›</span></div>
+    <button class="ikincil" style="margin-top:10px;" onclick="ayarModalKapat()">İptal</button>`;
 }
 
 
