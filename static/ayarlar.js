@@ -43,13 +43,16 @@ window.odaModalAc = function() {
 };
 
 window._ayarAltAcik = false;
-window.addEventListener("popstate", () => {
+window.addEventListener("popstate", (e) => {
   const modal = document.getElementById("modal-ayar");
-  if (window._ayarAltAcik && modal && !modal.classList.contains("gizli")) {
+  if (window._ayarAltAcik && modal) {
+    e.stopImmediatePropagation();
     window._ayarAltAcik = false;
+    modal.classList.remove("gizli");
     ayarAltEkranAc("ana");
+    setTimeout(() => { modal.classList.remove("gizli"); }, 50);
   }
-});
+}, true);
 
 function ayarAltEkranAc(ekran) {
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
