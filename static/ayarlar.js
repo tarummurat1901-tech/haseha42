@@ -508,7 +508,7 @@ function yeniSohbetMenuAc() {
   modal.classList.remove("gizli");
   icerik.innerHTML = `<div style="font-weight:bold; margin-bottom:10px;">💬 Yeni Sohbet & Rehber</div>
     <div class="ayar-satir" onclick="yeniSohbetRehberGuncelle()" style="background:#f0fdf4; border-radius:8px; margin-bottom:8px;"><span id="fab-rehber-durum">🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
-    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberdenYeniSohbetAc==='function') rehberdenYeniSohbetAc();"><span>👤 <b>Rehberden Kişi Seç / Yeni Sohbet</b></span><span>›</span></div>
+       <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberdenYeniSohbetAc==='function') rehberdenYeniSohbetAc();"><span>👤 <b>Rehberden Kişi Seç / Yeni Sohbet</b></span><span>›</span></div>
     <button class="ikincil" style="margin-top:10px;" onclick="ayarModalKapat()">İptal</button>`;
 }
 
