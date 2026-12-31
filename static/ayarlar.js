@@ -28,7 +28,7 @@ function ayarAltEkranAc(ekran) {
     icerik.innerHTML = `
       <div style="width:40px; height:4px; background:#ccc; border-radius:4px; margin:0 auto 12px;"></div>
       <div class="ayar-satir" onclick="ayarAltEkranAc('ayarlar')"><span>🛠️ <b>Ayarlar</b></span><span>›</span></div>
-      <div class="ayar-satir" onclick="alert('İletişim bilgileri sonraki adımda eklenecek.')"><span>📇 <b>İletişim bilgileri</b></span><span>›</span></div>
+      <div class="ayar-satir" onclick="iletisimBilgileriPencereAc()"><span>📇 <b>İletişim bilgileri</b></span><span>›</span></div>
       <div class="ayar-satir" onclick="bildirimAyarPencereAc()"><span>🔔 <b>Bildirim ayarı</b></span><span>›</span></div>
       <button class="ikincil" style="margin-top:12px;" onclick="ayarModalKapat()">Kapat</button>`;
   } else if (ekran === "ayarlar") {
@@ -461,6 +461,33 @@ function ozelBildirimSesiYukle() {
     };
   };
   inp.click();
+}
+function iletisimBilgileriPencereAc() {
+  const icerik = document.getElementById("ayar-alt-pencere-icerik");
+  if (!icerik) return;
+  icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+    <button onclick="ayarAltEkranAc('ana')" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
+    <b>📇 İletişim Bilgileri</b></div>
+    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberAktarBaslat==='function') rehberAktarBaslat();" style="background:#f0fdf4; border-radius:8px; margin-bottom:10px;"><span>🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
+    <input type="text" id="iletisim-ara-inp" oninput="iletisimListesiCiz(this.value)" placeholder="İsim veya telefon ara..." style="margin-bottom:10px;">
+    <div id="iletisim-kisi-liste" style="max-height:50vh; overflow-y:auto;"></div>`;
+  iletisimListesiCiz("");
+}
+
+function iletisimListesiCiz(q) {
+  const kutu = document.getElementById("iletisim-kisi-liste");
+  if (!kutu) return;
+  const ara = (q || "").toLowerCase().trim();
+  const liste = ((typeof tumVeri !== "undefined" && tumVeri.kisiler) || []).filter(k =>
+    !ara || (k.ad || "").toLowerCase().includes(ara) || (k.telefon || "").includes(ara) || (k.kadi || "").toLowerCase().includes(ara)
+  );
+  kutu.innerHTML = liste.length ? liste.map(k => {
+    const gAd = (k.ad || k.kadi).replace(/'/g, "\\'");
+    const oda = ["ozel", aktifKul?.kadi || "", k.kadi].sort((a, b) => a === "ozel" ? -1 : (b === "ozel" ? 1 : a.localeCompare(b))).join("_");
+    return `<div class="ayar-satir" onclick="ayarModalKapat(); if(typeof odayaGir==='function') odayaGir('${oda}','${gAd}');">
+      <div><div><b>${k.ad || k.kadi}</b></div><div style="font-size:12px; color:#667781;">📞 ${k.telefon || "Numara kayıtlı değil"}</div></div>
+      <span style="color:#00a884; font-weight:bold;">💬</span></div>`;
+  }).join("") : `<div style="color:#8696a0; text-align:center; padding:16px;">Kayıtlı kişi bulunamadı.</div>`;
 }
 
 
