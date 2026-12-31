@@ -287,3 +287,14 @@ if (document.readyState === "loading") {
 } else {
   _arayuzDuzelt();
 }
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("#daha-fazla-alani button");
+  if (!btn) return;
+  if (btn.textContent.includes("Ayarlar")) {
+    e.preventDefault();
+    ayarModalPencereAc();
+  } else if (btn.textContent.includes("Yeni Grup")) {
+    e.preventDefault();
+    document.getElementById("modal-oda")?.classList.remove("gizli");
+  }
+});
