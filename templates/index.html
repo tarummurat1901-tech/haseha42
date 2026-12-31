@@ -800,9 +800,10 @@ async function anaEkraniAc(geriGeldi = false) {
         const hedefOda = params.get("oda");
         const hedefAd = params.get("ad") || "Sohbet";
         history.replaceState({}, "", "/");
-        odayaGir(hedefOda, hedefAd, false);
+            odayaGir(hedefOda, hedefAd, false);
+  }
+}
 window._sonGorulmeKayit = window._sonGorulmeKayit || {};
-window._sonYaziyorGonderim = 0;
 function yaziyorSinyalGonder() {
   const simdi = Date.now();
   if (simdi - window._sonYaziyorGonderim < 1200) return;
