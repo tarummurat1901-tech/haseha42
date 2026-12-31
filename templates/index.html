@@ -746,7 +746,8 @@ window.androidGeriTusu = function() {
     modalOda.classList.add("gizli");
     return "kal";
   }
-  if (modalAyar && !modalAyar.classList.contains("gizli")) {
+    if (modalAyar && !modalAyar.classList.contains("gizli")) {
+    if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
     modalAyar.classList.add("gizli");
     return "kal";
   }
@@ -755,16 +756,17 @@ window.androidGeriTusu = function() {
     anaEkraniAc(true);
     return "kal";
   }
-  const tabOdalar = document.getElementById("tab-odalar");
-  if (tabOdalar && !tabOdalar.classList.contains("aktif")) {
-    sekmeSec("odalar", true);
+  const altSohbet = document.getElementById("alt-sohbetler");
+  if (altSohbet && !altSohbet.classList.contains("aktif")) {
+    if (typeof altMenuSec === "function") altMenuSec("sohbetler");
     return "kal";
   }
   return "cik";
 };
 window.addEventListener("popstate", () => {
-  window.androidGeriTusu();
+  if (window.androidGeriTusu() === "kal") history.pushState({sayfa: "ana"}, "");
 });
+
 async function anaEkraniAc(geriGeldi = false) {
   if (!geriGeldi) history.pushState({sayfa: "ana"}, "");
   if ("Notification" in window && Notification.permission === "default") {
