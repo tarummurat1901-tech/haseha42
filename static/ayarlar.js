@@ -138,35 +138,31 @@ function dijitalMelodiCal(kod) {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
     const t0 = ctx.currentTime;
-    const tokVurus = (f, basla, sure, sVurgu = true) => {
-      [f, f * 0.5].forEach((frek, idx) => {
-        const o = ctx.createOscillator(), g = ctx.createGain();
-        o.type = idx === 0 ? "triangle" : "sine";
-        o.frequency.setValueAtTime(frek * 1.15, t0 + basla);
-        o.frequency.exponentialRampToValueAtTime(frek, t0 + basla + 0.04);
-        g.gain.setValueAtTime(0.001, t0 + basla);
-        g.gain.linearRampToValueAtTime(idx === 0 ? 0.32 : 0.42, t0 + basla + 0.015);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + basla + sure);
-        o.connect(g); g.connect(ctx.destination);
-        o.start(t0 + basla); o.stop(t0 + basla + sure + 0.02);
-      });
-      if (sVurgu) {
-        const buf = ctx.createBuffer(1, ctx.sampleRate * 0.09, ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.35));
-        const n = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), ng = ctx.createGain();
-        n.buffer = buf; flt.type = "bandpass"; flt.frequency.value = 6200; flt.Q.value = 3;
-        ng.gain.setValueAtTime(0.14, t0 + basla);
-        n.connect(flt); flt.connect(ng); ng.connect(ctx.destination);
-        n.start(t0 + basla);
-      }
+    const dalga = (f, basla, sure) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = "triangle";
+      o.frequency.setValueAtTime(f, t0 + basla);
+      g.gain.setValueAtTime(0.001, t0 + basla);
+      g.gain.linearRampToValueAtTime(0.35, t0 + basla + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + basla + sure);
+      o.connect(g); g.connect(ctx.destination);
+      o.start(t0 + basla); o.stop(t0 + basla + sure + 0.02);
+
+      const buf = ctx.createBuffer(1, ctx.sampleRate * 0.07, ctx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (d.length * 0.3));
+      const n = ctx.createBufferSource(), flt = ctx.createBiquadFilter(), ng = ctx.createGain();
+      n.buffer = buf; flt.type = "bandpass"; flt.frequency.value = 5800; flt.Q.value = 2.5;
+      ng.gain.setValueAtTime(0.16, t0 + basla);
+      n.connect(flt); flt.connect(ng); ng.connect(ctx.destination);
+      n.start(t0 + basla);
     };
     if (kod === "melodi1") {
-      tokVurus(261.6, 0, 0.14); tokVurus(329.6, 0.18, 0.42); tokVurus(261.6, 0.65, 0.15);
+      dalga(240, 0, 0.14); dalga(310, 0.18, 0.42); dalga(240, 0.65, 0.14);
     } else if (kod === "melodi2") {
-      tokVurus(220.0, 0, 0.48); tokVurus(293.7, 0.54, 0.58);
+      dalga(210, 0, 0.48); dalga(280, 0.54, 0.55);
     } else {
-      tokVurus(246.9, 0, 0.13); tokVurus(246.9, 0.16, 0.13); tokVurus(369.9, 0.34, 0.52);
+      dalga(230, 0, 0.13); dalga(230, 0.17, 0.13); dalga(345, 0.35, 0.52);
     }
   } catch (e) {}
 }
