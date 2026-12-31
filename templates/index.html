@@ -212,10 +212,11 @@
       </button>
       <div style="display:flex; flex-direction:column; flex:1; min-width:0; padding-right:6px;">
         <span id="sohbet-baslik" style="font-weight:700; font-size:16px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Oda</span>
-        <div style="overflow:hidden; white-space:nowrap; width:100%; font-size:11.5px; opacity:0.9; margin-top:2px;">
-          <span id="sohbet-kayan-durum" style="display:inline-block; padding-left:100%; animation:hasehaKayan 12s linear infinite;">⏳ Durum kontrol ediliyor...</span>
+                  <div style="overflow:hidden; white-space:nowrap; width:100%; font-size:11.5px; opacity:0.9; margin-top:2px;">
+            <span id="sohbet-kayan-durum" style="display:inline-block; padding-left:100%; animation:hasehaKayan 12s linear infinite;">⏳ Durum kontrol ediliyor...</span>
+          </div>
+          <div id="sohbet-yaziyor-durum" style="font-size:11px; color:#d9fdd3; margin-top:1px;">beklemede</div>
         </div>
-      </div>
     </div>
     <div style="display:flex; align-items:center; gap:2px; position:relative;">
       <button onclick="aramaBaslat('goruntulu')" style="background:transparent; border:none; width:38px; height:38px; padding:0; margin:0; display:flex; align-items:center; justify-content:center;" title="Görüntülü Arama">
@@ -266,11 +267,10 @@
     </div>
   </div>
   <div class="alt-yaz" style="background:#f0f2f5; padding:6px 8px; gap:8px; align-items:center;">
-    <input type="file" id="galeri-sec" accept="image/*,video/*" class="gizli" onchange="dosyaGonder('galeri-sec')">
-    <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder('dosya-sec')">
-    <input type="file" id="kamera-sec" accept="image/*" capture="environment" class="gizli" onchange="dosyaGonder('kamera-sec')">
-    <div style="flex:1; display:flex; align-items:center; background:#ffffff; border-radius:24px; padding:2px 8px 2px 14px; box-shadow:0 1px 2px rgba(0,0,0,0.08); min-width:0;">
-      <input type="text" id="mesaj-input" placeholder="Mesaj gönder" oninput="mesajButonGuncelle()" onkeypress="if(event.key==='Enter') mesajGonder()" style="flex:1; border:none; outline:none; background:transparent; padding:9px 4px; margin:0; font-size:15px; min-width:0;">
+      <input type="file" id="galeri-sec" accept="image/*,video/*" class="gizli" onchange="dosyaGonder('galeri-sec')">
+      <input type="file" id="dosya-sec" class="gizli" onchange="dosyaGonder('dosya-sec')">
+      <input type="file" id="kamera-sec" accept="image/*" capture="environment" class="gizli" onchange="dosyaGonder('kamera-sec')">
+      <input type="text" id="mesaj-input" placeholder="Mesaj gönder" oninput="mesajButonGuncelle(); if(typeof yaziyorSinyalGonder==='function') yaziyorSinyalGonder();" onkeypress="if(event.key==='Enter') mesajGonder()" style="flex:1; border:none; outline:none; background:transparent; padding:8px 4px; font-size:15px;">
       <button onclick="document.getElementById('atac-menu-panel').classList.toggle('gizli')" style="background:transparent; border:none; width:36px; height:36px; padding:0; margin:0; display:flex; align-items:center; justify-content:center; color:#54656f;" title="Ekle">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="#54656f"><path d="M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5a2.5 2.5 0 0 1 5 0v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5a2.5 2.5 0 0 0 5 0V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z"/></svg>
       </button>
@@ -566,12 +566,14 @@ function wsBaglan() {
   soket.onopen = () => {
     if (aktifOda && soket.readyState === WebSocket.OPEN) soket.send(JSON.stringify({tip: "katil", oda_kodu: aktifOda}));
   };
-
-     ws.onmessage = (e) => {
-      const m = JSON.parse(e.data);
-      if (m.tip === "durum_guncelle") {
-        if (typeof window.__canliVeriCek === "function") window.__canliVeriCek();
-        return;
+  soket.onmessage = (e) => {
+    const m = JSON.parse(e.data);
+    if (m.tip === "yaziyor" && m.oda_kodu === aktifOda && (!aktifKul || m.kadi !== aktifKul.kadi)) {
+      const yEl = document.getElementById("sohbet-yaziyor-durum");
+      if (yEl) { yEl.textContent = "yazıyor..."; yEl.style.color = "#25d366"; clearTimeout(window._yaziyorTmr); window._yaziyorTmr = setTimeout(() => { yEl.textContent = "beklemede"; yEl.style.color = "#d9fdd3"; }, 2500); }
+      return;
+    }
+    if (m.tip === "durum_guncelle") {
       }
       if (["arama_istegi", "arama_kabul", "arama_red", "arama_bitti", "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice"].includes(m.tip)) {
         webrtcSinyalGeldi(m);
@@ -799,14 +801,20 @@ async function anaEkraniAc(geriGeldi = false) {
         const hedefAd = params.get("ad") || "Sohbet";
         history.replaceState({}, "", "/");
         odayaGir(hedefOda, hedefAd, false);
-      }
-        }
+window._sonGorulmeKayit = window._sonGorulmeKayit || {};
+window._sonYaziyorGonderim = 0;
+function yaziyorSinyalGonder() {
+  const simdi = Date.now();
+  if (simdi - window._sonYaziyorGonderim < 1200) return;
+  window._sonYaziyorGonderim = simdi;
+  if (typeof ws !== "undefined" && ws && ws.readyState === WebSocket.OPEN && aktifOda) {
+    ws.send(JSON.stringify({ tip: "yaziyor", oda_kodu: aktifOda, kadi: aktifKul?.kadi || "" }));
+  }
+}
 
-    window.__sohbetKayanGuncelle = function() {
+window.__sohbetKayanGuncelle = function() {
   const kayanEl = document.getElementById("sohbet-kayan-durum");
   if (!kayanEl) return;
-  const simdi = new Date();
-  const tarihSaat = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   const aktifListesi = (tumVeri && Array.isArray(tumVeri.aktif_kullanicilar)) ? tumVeri.aktif_kullanicilar.map(x => String(x).trim().toLowerCase()) : [];
   let karsiKadi = "";
   if (typeof aktifOda === "string" && aktifOda.startsWith("ozel_")) {
@@ -815,13 +823,22 @@ async function anaEkraniAc(geriGeldi = false) {
     karsiKadi = parcalar.find(p => p.trim().toLowerCase() !== benimKadi) || "";
   }
   if (karsiKadi) {
-    const cevrimici = aktifListesi.includes(karsiKadi.trim().toLowerCase());
-    kayanEl.innerText = cevrimici ? `🟢 Çevrimiçi • ${tarihSaat}` : `⚪ Çevrimdışı • ${tarihSaat}`;
+    const anahtar = karsiKadi.trim().toLowerCase();
+    const cevrimici = aktifListesi.includes(anahtar);
+    const simdi = new Date();
+    const zamanStr = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    if (cevrimici) {
+      window._sonGorulmeKayit[anahtar] = zamanStr;
+      kayanEl.innerText = "🟢 Çevrimiçi";
+    } else {
+      const kisiObj = (tumVeri?.kisiler || []).find(k => String(k.kadi || "").trim().toLowerCase() === anahtar);
+      const sonZaman = kisiObj?.son_gorulme || window._sonGorulmeKayit[anahtar] || "Bilinmiyor";
+      kayanEl.innerText = `⚪ Çevrimdışı • Son görülme: ${sonZaman}`;
+    }
   } else {
-    kayanEl.innerText = `💬 Grup Sohbeti • ${tarihSaat}`;
+    kayanEl.innerText = "💬 Grup Sohbeti";
   }
 };
-
 window.__canliVeriCek = async function() {
   if (document.hidden) return;
   if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
