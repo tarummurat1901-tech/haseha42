@@ -25,8 +25,8 @@ except Exception as _fb_err:
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = "mobil-sohbet-2026"
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.config["UPLOAD_FOLDER"] = "uploads"
-os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
 import urllib.request
 _base = "https:" + "//unpkg." + "com/leaflet@1.9.4/dist/"
 for _fn in ["leaflet.css", "leaflet.js"]:
