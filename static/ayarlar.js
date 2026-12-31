@@ -491,11 +491,14 @@ function iletisimListesiCiz(q) {
 }
 async function iletisimRehberGuncelle() {
   const yazi = document.getElementById("rehber-guncelle-yazi");
-  if (yazi) yazi.innerHTML = "⏳ <b>Güncelleniyor...</b>";
-  if (typeof anaEkraniAc === "function") await anaEkraniAc(true);
-  iletisimListesiCiz(document.getElementById("iletisim-ara-inp")?.value || "");
-  if (yazi) yazi.innerHTML = "✅ <b>Güncellendi (Tekrar Eşitle)</b>";
-  if (typeof rehberAktarBaslat === "function") rehberAktarBaslat();
+  if (yazi) yazi.innerHTML = "⏳ <b>Rehber güncelleniyor...</b>";
+  try {
+    if (typeof anaEkraniAc === "function") await anaEkraniAc(true);
+    iletisimListesiCiz(document.getElementById("iletisim-ara-inp")?.value || "");
+    if (yazi) yazi.innerHTML = "<span style='color:#00a884;'>✅ <b>Yapıldı: Rehber güncellendi</b></span>";
+  } catch (e) {
+    if (yazi) yazi.innerHTML = "<span style='color:#d32f2f;'>⚠️ <b>Yapılamadı: Bağlantı hatası</b></span>";
+  }
 }
 
 function yeniSohbetMenuAc() {
@@ -504,9 +507,19 @@ function yeniSohbetMenuAc() {
   if (!modal || !icerik) return;
   modal.classList.remove("gizli");
   icerik.innerHTML = `<div style="font-weight:bold; margin-bottom:10px;">💬 Yeni Sohbet & Rehber</div>
-    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof anaEkraniAc==='function') anaEkraniAc(true); if(typeof rehberAktarBaslat==='function') rehberAktarBaslat();" style="background:#f0fdf4; border-radius:8px; margin-bottom:8px;"><span>🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
+    <div class="ayar-satir" onclick="yeniSohbetRehberGuncelle()" style="background:#f0fdf4; border-radius:8px; margin-bottom:8px;"><span id="fab-rehber-durum">🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
     <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberdenYeniSohbetAc==='function') rehberdenYeniSohbetAc();"><span>👤 <b>Rehberden Kişi Seç / Yeni Sohbet</b></span><span>›</span></div>
     <button class="ikincil" style="margin-top:10px;" onclick="ayarModalKapat()">İptal</button>`;
 }
 
+async function yeniSohbetRehberGuncelle() {
+  const el = document.getElementById("fab-rehber-durum");
+  if (el) el.innerHTML = "⏳ <b>Güncelleniyor...</b>";
+  try {
+    if (typeof anaEkraniAc === "function") await anaEkraniAc(true);
+    if (el) el.innerHTML = "<span style='color:#00a884;'>✅ <b>Yapıldı: Rehber güncellendi</b></span>";
+  } catch (e) {
+    if (el) el.innerHTML = "<span style='color:#d32f2f;'>⚠️ <b>Yapılamadı: Bağlantı hatası</b></span>";
+  }
+}
 
