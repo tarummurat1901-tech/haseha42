@@ -153,20 +153,18 @@
         <div style="font-size:12px; color:#667781; margin-bottom:4px;">Aktif Hesap</div>
         <div id="df-hesap-adi" style="font-size:16px; font-weight:700; color:#111b21;"></div>
       </div>
-      <button onclick="ayarModalAc()" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 16px; border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:space-between;">
-        <span>⚙️ Ayarlar (Profil & E-Posta)</span><span style="color:#8696a0;">›</span>
+      <button onclick="if(typeof ayarModalPencereAc==='function') ayarModalPencereAc();" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 16px; border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:space-between; width:100%; border:none;">
+        <span>⚙️ Ayarlar (Profil &amp; E-Posta)</span><span style="color:#8696a0;">›</span>
       </button>
-      <button onclick="odaModalAc()" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 16px; border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:space-between;">
+      <button onclick="document.getElementById('modal-oda')?.classList.remove('gizli')" style="background:#ffffff; color:#111b21; text-align:left; padding:14px 16px; border-radius:12px; margin-bottom:10px; box-shadow:0 1px 3px rgba(0,0,0,0.06); display:flex; align-items:center; justify-content:space-between; width:100%; border:none;">
         <span>👥 Yeni Grup / Gizli Oda Oluştur</span><span style="color:#8696a0;">›</span>
       </button>
-      <button onclick="cikisYap()" style="background:#fff5f5; color:#d32f2f; text-align:left; padding:14px 16px; border-radius:12px; margin-top:16px; border:1px solid #ffcdd2; display:flex; align-items:center; justify-content:space-between;">
+     <button onclick="cikisYap()" style="background:#fff5f5; color:#d32f2f; text-align:left; padding:14px 16px; border-radius:12px; margin-top:16px; border:1px solid #ffcdd2; display:flex; align-items:center; justify-content:space-between;">
                 <span>🚪</span><span>Çıkış Yap</span><span></span>
       </button>
       <div style="text-align:center; font-size:11px; color:#8696a0; margin-top:22px; letter-spacing:0.3px;">Tasarım &amp; Kodlama: <strong style="color:#00a884;">HaSeHa 42</strong></div>
     </div>
-
     <button id="bip-yeni-sohbet-btn" class="bip-fab" onclick="yeniSohbetMenuAc()" title="Rehberden Yeni Sohbet">+</button>
-
     <div class="bip-alt-menu">
       <div id="alt-aramalar" class="bip-alt-item" onclick="altMenuSec('aramalar')">
         <span class="bip-alt-ikon">📞</span>
