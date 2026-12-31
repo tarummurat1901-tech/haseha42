@@ -259,10 +259,12 @@ function yeniSohbetMenuAc() {
   const modal = document.getElementById("modal-ayar");
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
   if (!modal || !icerik) return;
+  document.body.appendChild(modal);
+  modal.style.zIndex = "99999";
   modal.classList.remove("gizli");
   icerik.innerHTML = `<div style="font-weight:bold; margin-bottom:10px;">💬 Yeni Sohbet & Rehber</div>
     <div class="ayar-satir" onclick="yeniSohbetRehberGuncelle()" style="background:#f0fdf4; border-radius:8px; margin-bottom:8px;"><span id="fab-rehber-durum">🔄 <b>Telefon Rehberini Eşitle / Güncelle</b></span><span>›</span></div>
-    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberdenYeniSohbetAc==='function') rehberdenYeniSohbetAc();"><span>👤 <b>Rehberden Kişi Seç / Yeni Sohbet</b></span><span>›</span></div>
+    <div class="ayar-satir" onclick="ayarModalKapat(); if(typeof rehberdenYeniSohbetAc==='function') rehberdenYeniSohbetAc(); const rm=document.getElementById('modal-rehber'); if(rm){document.body.appendChild(rm); rm.style.zIndex='99999';}"><span>👤 <b>Rehberden Kişi Seç / Yeni Sohbet</b></span><span>›</span></div>
     <button class="ikincil" style="margin-top:10px;" onclick="ayarModalKapat()">İptal</button>`;
 }
 
