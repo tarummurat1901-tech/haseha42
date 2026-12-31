@@ -15,11 +15,10 @@ function ayarModalAc() {
   document.getElementById("modal-ayar")?.classList.remove("gizli");
   ayarAltEkranAc("ana");
 }
-
 function ayarModalKapat() {
+  if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
   document.getElementById("modal-ayar")?.classList.add("gizli");
 }
-
 function ayarAltEkranAc(ekran) {
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
   if (!icerik) return;
@@ -416,8 +415,7 @@ function bildirimAyarPencereAc() {
   ];
   const ozelAd = ayar.ozelSesAd ? ` (${ayar.ozelSesAd})` : "";
   icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-    <button onclick="ayarAltEkranAc('ana')" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
-    <b>🔔 Bildirim Sesi</b></div>` +
+    <button onclick="if(typeof bildirimSesiDurdur==='function')bildirimSesiDurdur(); ayarAltEkranAc('ana');" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
     sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("") +
     `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
 }
