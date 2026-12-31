@@ -323,14 +323,13 @@ function _arayuzDuzelt() {
       altYaz.after(imza);
     }
   }
-  const dahaFazla = document.getElementById("daha-fazla-alani");
+    const dahaFazla = document.getElementById("daha-fazla-alani");
   if (dahaFazla) {
     dahaFazla.querySelectorAll("button").forEach(btn => {
-      if (btn.textContent.includes("Ayarlar")) btn.onclick = ayarModalPencereAc;
-      if (btn.textContent.includes("Yeni Grup")) btn.onclick = window.odaModalAc;
+      if (btn.textContent.includes("Ayarlar")) btn.setAttribute("onclick", "ayarModalPencereAc()");
+      if (btn.textContent.includes("Yeni Grup")) btn.setAttribute("onclick", "odaModalAc()");
     });
   }
-}
 
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", _arayuzDuzelt);
