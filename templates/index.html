@@ -827,18 +827,22 @@ window.__sohbetKayanGuncelle = function() {
     const cevrimici = aktifListesi.includes(anahtar);
     const simdi = new Date();
     const zamanStr = simdi.toLocaleDateString("tr-TR") + " " + simdi.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    const yazEl = document.getElementById("sohbet-yaziyor-durum");
     if (cevrimici) {
       window._sonGorulmeKayit[anahtar] = zamanStr;
       kayanEl.innerText = "🟢 Çevrimiçi";
+      if (yazEl) yazEl.style.display = "block";
     } else {
       const kisiObj = (tumVeri?.kisiler || []).find(k => String(k.kadi || "").trim().toLowerCase() === anahtar);
       const sonZaman = kisiObj?.son_gorulme || window._sonGorulmeKayit[anahtar] || "Bilinmiyor";
       kayanEl.innerText = `⚪ Çevrimdışı • Son görülme: ${sonZaman}`;
+      if (yazEl) yazEl.style.display = "none";
     }
   } else {
     kayanEl.innerText = "💬 Grup Sohbeti";
+    const yazEl = document.getElementById("sohbet-yaziyor-durum");
+    if (yazEl) yazEl.style.display = "none";
   }
-};
 window.__canliVeriCek = async function() {
   if (document.hidden) return;
   if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
