@@ -137,15 +137,24 @@ function bildirimAyarPencereAc() {
 function dijitalMelodiCal(kod) {
   try {
     const ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const notalar = kod === "melodi1" ? [523, 659, 784] : (kod === "melodi2" ? [440, 554, 659, 880] : [587, 740, 880]);
-    notalar.forEach((f, i) => {
+    const t0 = ctx.currentTime;
+    const cal = (f, basla, sure, tip = "triangle", ses = 0.22) => {
       const o = ctx.createOscillator(), g = ctx.createGain();
-      o.type = "sine"; o.frequency.value = f;
-      g.gain.setValueAtTime(0.18, ctx.currentTime + i * 0.14);
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.13);
+      o.type = tip; o.frequency.setValueAtTime(f, t0 + basla);
+      g.gain.setValueAtTime(0.001, t0 + basla);
+      g.gain.linearRampToValueAtTime(ses, t0 + basla + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0008, t0 + basla + sure);
       o.connect(g); g.connect(ctx.destination);
-      o.start(ctx.currentTime + i * 0.14); o.stop(ctx.currentTime + i * 0.14 + 0.14);
-    });
+      o.start(t0 + basla); o.stop(t0 + basla + sure + 0.02);
+    };
+    if (kod === "melodi1") {
+      cal(523.25, 0, 0.35); cal(659.25, 0.11, 0.35); cal(783.99, 0.22, 0.45); cal(1046.5, 0.33, 0.55, "sine", 0.15);
+    } else if (kod === "melodi2") {
+      cal(587.33, 0, 0.22, "sine", 0.26); cal(880, 0.09, 0.38, "triangle", 0.2);
+    } else {
+      cal(659.25, 0, 0.45, "triangle", 0.24); cal(1318.5, 0, 0.35, "sine", 0.08);
+      cal(523.25, 0.22, 0.65, "triangle", 0.24); cal(1046.5, 0.22, 0.5, "sine", 0.08);
+    }
   } catch (e) {}
 }
 
