@@ -418,9 +418,11 @@ function bildirimAyarPencereAc() {
     <button onclick="if(typeof bildirimSesiDurdur==='function')bildirimSesiDurdur(); ayarAltEkranAc('ana');" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
     <b>🔔 Bildirim Sesi</b></div>` +
     sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("") +
-    `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
+        `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
+}
 
 function bildirimSesiSec(kod) {
+
   const ayar = ayarlariGetir();
   ayar.bildirimSesi = kod;
   ayarlariKaydet(ayar);
