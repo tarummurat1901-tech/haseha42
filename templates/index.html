@@ -423,17 +423,34 @@ function sesMotorunuUyandir() {
 document.addEventListener("touchstart", sesMotorunuUyandir, { passive: true });
 document.addEventListener("click", sesMotorunuUyandir, { passive: true });
 
+let _aktifBildirimAudio = null;
+function bildirimSesiDurdur() {
+  try {
+    if (_aktifBildirimAudio) {
+      _aktifBildirimAudio.pause();
+      _aktifBildirimAudio.currentTime = 0;
+      _aktifBildirimAudio = null;
+    }
+  } catch (e) {}
+}
+
 function bildirimSesiCal() {
   try {
+    bildirimSesiDurdur();
     const ayar = (typeof ayarlariGetir === "function" && ayarlariGetir()) || {};
     const secim = ayar.bildirimSesi || "varsayilan";
     if (secim === "sessiz") return;
-    if (secim === "ozel" && ayar.ozelSesData) { new Audio(ayar.ozelSesData).play().catch(() => {}); return; }
-    if (["horoz", "muhabbet kuşu", "koyun"].includes(secim)) {
-      new Audio(`/static/${encodeURIComponent(secim)}.mp3`).play().catch(() => {});
+    if (secim === "ozel" && ayar.ozelSesData) {
+      _aktifBildirimAudio = new Audio(ayar.ozelSesData);
+      _aktifBildirimAudio.play().catch(() => {});
       return;
     }
-
+    if (["horoz", "muhabbet kuşu", "koyun"].includes(secim)) {
+      _aktifBildirimAudio = new Audio(`/static/${encodeURIComponent(secim)}.mp3`);
+      _aktifBildirimAudio.play().catch(() => {});
+      return;
+    }
+    sesMotorunuUyandir();
     if (!ortakAudioCtx) return;
     const simdi = ortakAudioCtx.currentTime;
     const kalip = secim === "melodi" ? [[523.25, 0, 0.25], [659.25, 0.14, 0.25], [783.99, 0.28, 0.35]] : [[659.25, 0, 0.35], [880.0, 0.14, 0.35]];
