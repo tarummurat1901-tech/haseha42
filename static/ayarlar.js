@@ -50,13 +50,21 @@ window.addEventListener("popstate", (e) => {
   const modal = document.getElementById("modal-ayar");
   if (window._ayarAltAcik && modal) {
     e.stopImmediatePropagation();
+    e.preventDefault();
     window._ayarAltAcik = false;
     window._ayarKoruma = true;
+    if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+    document.body.appendChild(modal);
+    modal.style.zIndex = "99999";
     modal.classList.remove("gizli");
     ayarAltEkranAc("ana");
-    setTimeout(() => { window._ayarKoruma = false; modal.classList.remove("gizli"); }, 150);
+    setTimeout(() => {
+      window._ayarKoruma = false;
+      modal.classList.remove("gizli");
+    }, 250);
   }
 }, true);
+
 
 function ayarAltEkranAc(ekran) {
   const icerik = document.getElementById("ayar-alt-pencere-icerik");
@@ -388,8 +396,19 @@ document.addEventListener("click", (e) => {
   }
 }, true);
 (function() {
-    const acHedefOda = (odaKodu, odaAdi) => {
+      let perde = null;
+  const perdeAc = () => {
+    if (perde || !document.body) return;
+    perde = document.createElement("div");
+    perde.style.cssText = "position:fixed;inset:0;background:#ece5dd;z-index:99998;display:flex;align-items:center;justify-content:center;font-size:15px;color:#075e54;font-weight:bold;";
+    perde.textContent = "Sohbet açılıyor...";
+    document.body.appendChild(perde);
+  };
+  const perdeKapat = () => { if (perde) { perde.remove(); perde = null; } };
+
+  const acHedefOda = (odaKodu, odaAdi) => {
     if (!odaKodu) return;
+    perdeAc();
     let deneme = 0;
     const tmr = setInterval(() => {
       deneme++;
@@ -403,12 +422,14 @@ document.addEventListener("click", (e) => {
           const kisi = (tumVeri.kisiler || []).find(k => String(k.kadi || "").toLowerCase() === String(karsi || "").toLowerCase());
           if (kisi) ad = kisi.ad || kisi.gorunen_ad || kisi.kadi;
         }
-        setTimeout(() => odayaGir(odaKodu, ad), 350);
+        odayaGir(odaKodu, ad);
+        perdeKapat();
         history.replaceState({}, "", "/");
-      } else if (deneme > 100) {
+      } else if (deneme > 150) {
         clearInterval(tmr);
+        perdeKapat();
       }
-    }, 300);
+    }, 80);
   };
 
   const p = new URLSearchParams(window.location.search);
@@ -428,7 +449,7 @@ document.addEventListener("click", (e) => {
     }).catch(() => {});
   }
 
-    const sunucuSonBildirimKontrol = () => {
+  const sunucuSonBildirimKontrol = () => {
     let t = 0;
     const iv = setInterval(() => {
       t++;
@@ -438,8 +459,8 @@ document.addEventListener("click", (e) => {
           .then(r => r.json())
           .then(d => { if (d && d.oda_kodu) acHedefOda(d.oda_kodu, d.oda_adi); })
           .catch(() => {});
-      } else if (t > 40) clearInterval(iv);
-    }, 300);
+      } else if (t > 120) clearInterval(iv);
+    }, 80);
   };
   if (!hedefOda) sunucuSonBildirimKontrol();
   document.addEventListener("visibilitychange", () => {
