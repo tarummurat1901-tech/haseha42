@@ -275,7 +275,7 @@ def oda_sil():
         conn.commit()
         conn.close()
         return jsonify({"ok": True, "mesaj": "Sohbet gecmisi kalici olarak temizlendi."})
-     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
+    c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
     c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
