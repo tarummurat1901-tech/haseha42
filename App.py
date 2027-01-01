@@ -223,9 +223,9 @@ def veriler():
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
     
-    for o in odalar:
+        for o in odalar:
         c.execute("""
-            SELECT kadi, icerik, dosya_adi, tarih
+            SELECT *
             FROM mesajlar
             WHERE oda_kodu=%s
               AND id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
@@ -233,10 +233,14 @@ def veriler():
         """, (o["oda_kodu"], kadi))
         sm = c.fetchone()
         if sm:
-            o["son_gonderen"] = sm[0] or ""
-            o["son_mesaj"] = (sm[1] or (f"📎 {sm[2]}" if sm[2] else "")).strip()
-            o["son_tarih"] = sm[3] or ""
-            o["son_durum"] = "iletildi"
+            cols = [desc[0] for desc in c.description]
+            row = dict(zip(cols, sm))
+            o["son_gonderen"] = row.get("kadi") or row.get("gonderen") or row.get("kullanici_adi") or ""
+            icerik_val = row.get("icerik") or ""
+            dosya_val = row.get("dosya_adi") or ""
+            o["son_mesaj"] = (icerik_val or (f"📎 {dosya_val}" if dosya_val else "")).strip()
+            o["son_tarih"] = row.get("tarih") or row.get("zaman") or ""
+            o["son_durum"] = row.get("durum") or "iletildi"
         else:
             o["son_gonderen"] = ""
             o["son_mesaj"] = ""
