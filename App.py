@@ -997,20 +997,47 @@ def api_hesap_sil():
 
 @app.route("/api/apk_yukle", methods=["POST"])
 def api_apk_yukle():
+    try:
+        os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
+        hedef_yol = os.path.join(app.config["UPLOAD_FOLDER"], "Postaci_HaSeHa_Guncel.apk")
+        parca_no = request.form.get("parca_no")
+        toplam_parca = request.form.get("toplam_parca")
+        if parca_no is not None and toplam_parca is not None:
+            p_no = int(parca_no)
+            t_parca = int(toplam_parca)
+            f = request.files.get("dosya")
+            if not f:
+                return jsonify({"ok": False, "mesaj": "Parça verisi alınamadı."})
+            gecici_yol = hedef_yol + ".part"
+            mod = "wb" if p_no == 0 else "ab"
+            with open(gecici_yol, mod) as out:
+                out.write(f.read())
+            if p_no + 1 >= t_parca:
+                if os.path.exists(hedef_yol):
+                    os.remove(hedef_yol)
+                os.replace(gecici_yol, hedef_yol)
+                return jsonify({
+                    "ok": True,
+                    "tamamlandi": True,
+                    "mesaj": "APK sunucuya yüklendi, artık herkese engelsiz gönderilebilir.",
+                    "kur_link": request.host_url.rstrip("/") + "/kur"
+                })
+            return jsonify({"ok": True, "tamamlandi": False, "parca": p_no + 1})
 
-    if "dosya" not in request.files:
-        return jsonify({"ok": False, "mesaj": "APK dosyasi secilmedi."})
-    f = request.files["dosya"]
-    if not f.filename or not f.filename.lower().endswith(".apk"):
-        return jsonify({"ok": False, "mesaj": "Lutfen gecerli bir .apk dosyasi secin."})
-    hedef_yol = os.path.join(app.config["UPLOAD_FOLDER"], "Postaci_HaSeHa_Guncel.apk")
-    f.save(hedef_yol)
-    return jsonify({
-        "ok": True,
-        "mesaj": "APK sunucuya yuklendi, artik herkese engelsiz gonderilebilir.",
-        "kur_link": request.host_url.rstrip("/") + "/kur"
-    })
-
+        if "dosya" not in request.files:
+            return jsonify({"ok": False, "mesaj": "APK dosyası seçilmedi."})
+        f = request.files["dosya"]
+        if not f.filename or not f.filename.lower().endswith(".apk"):
+            return jsonify({"ok": False, "mesaj": "Lütfen geçerli bir .apk dosyası seçin."})
+        f.save(hedef_yol)
+        return jsonify({
+            "ok": True,
+            "tamamlandi": True,
+            "mesaj": "APK sunucuya yüklendi, artık herkese engelsiz gönderilebilir.",
+            "kur_link": request.host_url.rstrip("/") + "/kur"
+        })
+    except Exception as e:
+        return jsonify({"ok": False, "mesaj": f"Sunucu kayıt hatası: {str(e)}"})
 
 @app.route("/paket-indir")
 def paket_indir():
