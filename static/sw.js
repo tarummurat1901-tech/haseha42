@@ -90,9 +90,9 @@ self.addEventListener("notificationclick", (event) => {
     return;
   }
 
-    const odaKodu = veri.oda_kodu || veri.oda || "";
+  const odaKodu = veri.oda_kodu || veri.oda || "";
   const odaAdi = veri.oda_adi || veri.gonderen_ad || veri.gonderen || "Sohbet";
-  const hedefUrl = odaKodu ? `/?oda=${encodeURIComponent(odaKodu)}&ad=${encodeURIComponent(odaAdi)}` : "/";
+  const hedefUrl = odaKodu ? `/?oda=${encodeURIComponent(odaKodu)}&ad=${encodeURIComponent(odaAdi)}#oda=${encodeURIComponent(odaKodu)}` : "/";
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (pencereListesi) => {
       for (const pencere of pencereListesi) {
@@ -100,7 +100,6 @@ self.addEventListener("notificationclick", (event) => {
           await pencere.focus();
           if (odaKodu) {
             pencere.postMessage({ tip: "bildirim_tiklandi", oda_kodu: odaKodu, oda_adi: odaAdi });
-            if ("navigate" in pencere) return pencere.navigate(hedefUrl);
           }
           return;
         }
@@ -109,5 +108,5 @@ self.addEventListener("notificationclick", (event) => {
         return clients.openWindow(hedefUrl);
       }
     })
-   );
-});
+  );
+
