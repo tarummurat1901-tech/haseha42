@@ -37,35 +37,38 @@ function ayarModalPencereAc() {
 }
 
 window.ayarModalAc = ayarModalPencereAc;
-window.odaModalAc = function() {
-  const eski = document.getElementById("haseha-yeni-oda-modal");
-  if (eski) eski.remove();
-  const k = document.createElement("div");
-  k.id = "haseha-yeni-oda-modal";
-  k.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:2147483647;padding:16px;";
-  k.innerHTML = `<div style="background:#fff;width:100%;max-width:340px;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.3);">
-    <div style="font-weight:bold;font-size:17px;margin-bottom:12px;color:#111;">👥 Yeni Grup / Gizli Oda</div>
-    <input id="hyo-ad" type="text" placeholder="Grup / Oda Adı" style="width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #ddd;border-radius:20px;margin-bottom:10px;font-size:14px;">
-    <input id="hyo-sifre" type="password" placeholder="Gizli Sohbet Parolası (Boş = Normal Grup)" style="width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #ddd;border-radius:20px;margin-bottom:14px;font-size:14px;">
-    <div style="display:flex;gap:10px;">
-      <button id="hyo-olustur" style="flex:1;background:#075e54;color:#fff;border:none;padding:10px;border-radius:20px;font-weight:bold;cursor:pointer;">Oluştur</button>
-      <button id="hyo-iptal" style="flex:1;background:#eee;color:#111;border:none;padding:10px;border-radius:20px;font-weight:bold;cursor:pointer;">İptal</button>
-    </div>
-  </div>`;
-  document.body.appendChild(k);
-  k.querySelector("#hyo-iptal").onclick = () => k.remove();
-  k.onclick = (e) => { if (e.target === k) k.remove(); };
-  k.querySelector("#hyo-olustur").onclick = async () => {
-    const adi = k.querySelector("#hyo-ad").value.trim();
-    const sifre = k.querySelector("#hyo-sifre").value.trim();
-    if (!adi) { alert("Grup veya oda adı yazın."); return; }
-    const r = await fetch("/api/oda_olustur", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ oda_adi: adi, gizli_sifre: sifre }) });
-    const d = await r.json();
-    if (d.ok) { k.remove(); if (typeof veriYukle === "function") veriYukle(); if (typeof odayaGir === "function") odayaGir(d.oda_kodu, d.oda_adi); }
-    else alert(d.mesaj || "Oda oluşturulamadı.");
-  };
-};
-
+Object.defineProperty(window, "odaModalAc", {
+  configurable: false,
+  writable: false,
+  value: function() {
+    const eski = document.getElementById("haseha-yeni-oda-modal");
+    if (eski) eski.remove();
+    const k = document.createElement("div");
+    k.id = "haseha-yeni-oda-modal";
+    k.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.55);display:flex;align-items:center;justify-content:center;z-index:2147483647;padding:16px;";
+    k.innerHTML = `<div style="background:#fff;width:100%;max-width:340px;border-radius:16px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,0.3);">
+      <div style="font-weight:bold;font-size:17px;margin-bottom:12px;color:#111;">👥 Yeni Grup / Gizli Oda</div>
+      <input id="hyo-ad" type="text" placeholder="Grup / Oda Adı" style="width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #ddd;border-radius:20px;margin-bottom:10px;font-size:14px;">
+      <input id="hyo-sifre" type="password" placeholder="Gizli Sohbet Parolası (Boş = Normal Grup)" style="width:100%;box-sizing:border-box;padding:11px 14px;border:1px solid #ddd;border-radius:20px;margin-bottom:14px;font-size:14px;">
+      <div style="display:flex;gap:10px;">
+        <button id="hyo-olustur" style="flex:1;background:#075e54;color:#fff;border:none;padding:10px;border-radius:20px;font-weight:bold;cursor:pointer;">Oluştur</button>
+        <button id="hyo-iptal" style="flex:1;background:#eee;color:#111;border:none;padding:10px;border-radius:20px;font-weight:bold;cursor:pointer;">İptal</button>
+      </div>
+    </div>`;
+    document.body.appendChild(k);
+    k.querySelector("#hyo-iptal").onclick = () => k.remove();
+    k.onclick = (e) => { if (e.target === k) k.remove(); };
+    k.querySelector("#hyo-olustur").onclick = async () => {
+      const adi = k.querySelector("#hyo-ad").value.trim();
+      const sifre = k.querySelector("#hyo-sifre").value.trim();
+      if (!adi) { alert("Grup veya oda adı yazın."); return; }
+      const r = await fetch("/api/oda_olustur", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ oda_adi: adi, gizli_sifre: sifre }) });
+      const d = await r.json();
+      if (d.ok) { k.remove(); if (typeof veriYukle === "function") veriYukle(); if (typeof odayaGir === "function") odayaGir(d.oda_kodu, d.oda_adi); }
+      else alert(d.mesaj || "Oda oluşturulamadı.");
+    };
+  }
+});
 
 window._ayarAltAcik = false;
 window.addEventListener("popstate", (e) => {
