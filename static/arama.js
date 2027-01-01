@@ -552,34 +552,51 @@ function gorusmeyiBitir(bildir = true) {
   _cevaplaniyor = false;
   if (bildir) {
     const hedefler = new Set(Object.keys(peerMap));
-    if (aktifOda && (aktifOda.startsWith("ozel_") || aktifOda.startsWith("sohbet_")) && typeof aktifKul !== "undefined" && aktifKul) {
+    const cokluKonferansMi = hedefler.size > 1 || (Array.isArray(window._katilimSirasi) && window._katilimSirasi.length > 2) || (aktifOda && aktifOda.startsWith("konf_"));
+    if (!cokluKonferansMi && aktifOda && (aktifOda.startsWith("ozel_") || aktifOda.startsWith("sohbet_")) && typeof aktifKul !== "undefined" && aktifKul) {
       aktifOda.replace(/^(ozel_|sohbet_)/, "").split("_").forEach(k => {
         if (k && k.toLowerCase() !== aktifKul.kadi.toLowerCase()) hedefler.add(k);
       });
     }
     const gKadi = (typeof aktifKul !== "undefined" && aktifKul) ? aktifKul.kadi : "";
     if (ws && ws.readyState === WebSocket.OPEN && aktifOda) {
+      if (cokluKonferansMi && window._konferansYonetici && gKadi && window._konferansYonetici.toLowerCase() === gKadi.toLowerCase()) {
+        const kalanlar = (window._katilimSirasi || []).filter(x => x.toLowerCase() !== gKadi.toLowerCase());
+        const yeniYonetici = kalanlar[0] || Array.from(hedefler)[0] || "";
+        if (yeniYonetici) {
+          ws.send(JSON.stringify({
+            tip: "konferans_yonetici_devir",
+            cagri_id: aktifAramaId || "",
+            oda_kodu: aktifOda,
+            ayrilan_kadi: gKadi,
+            yeni_yonetici: yeniYonetici
+          }));
+        }
+      }
       ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId || "", oda_kodu: aktifOda, gonderen_kadi: gKadi, hedef_kadi: "" }));
     }
-    if (hedefler.size === 0) {
-      fetch("/api/cagri-sonlandir", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: "" })
-      }).catch(() => {});
-    } else {
-      hedefler.forEach(karsiKadi => {
-        if (ws && ws.readyState === WebSocket.OPEN) {
-          ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", gonderen_kadi: gKadi, hedef_kadi: karsiKadi }));
-        }
+    if (!cokluKonferansMi) {
+      if (hedefler.size === 0) {
         fetch("/api/cagri-sonlandir", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: karsiKadi })
+          body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: "" })
         }).catch(() => {});
-      });
+      } else {
+        hedefler.forEach(karsiKadi => {
+          if (ws && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ tip: "arama_bitti", cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", gonderen_kadi: gKadi, hedef_kadi: karsiKadi }));
+          }
+          fetch("/api/cagri-sonlandir", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ cagri_id: aktifAramaId || "", oda_kodu: aktifOda || "", hedef_kadi: karsiKadi })
+          }).catch(() => {});
+        });
+      }
     }
   }
+
   Object.keys(peerMap).forEach(k => {
     try { peerMap[k].close(); } catch (e) {}
     delete peerMap[k];
