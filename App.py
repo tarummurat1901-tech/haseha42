@@ -202,10 +202,21 @@ def veriler():
         globals()["aktif_kullanici_zaman"][kadi] = datetime.now().timestamp()
         tr_zaman = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
         c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
-        conn.commit()
+     conn.commit()
+    c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
+    c.execute("SELECT hedef_kadi FROM gizli_kisiler WHERE kadi=%s", (kadi,))
+    gizli_set = {r[0].lower() for r in c.fetchall() if r[0]}
     c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
-    tum_kul = c.fetchall()
-    ad_map = {r[0]: (r[1] + (f" ({r[2]})" if r[2] else "")) for r in tum_kul}
+    tum_kul = [r for r in c.fetchall() if r[0].lower() not in gizli_set]
+    ad_map = {r[0]: r[1] + (f" ({r[2]})" if r[2] else "") for r in tum_kul}
+    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or "", "son_gorulme": r[4] or ""} for r in tum_kul]
+    conn.commit()
+    c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
+    c.execute("SELECT hedef_kadi FROM gizli_kisiler WHERE kadi=%s", (kadi,))
+    gizli_set = {r[0].lower() for r in c.fetchall() if r[0]}
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
+    tum_kul = [r for r in c.fetchall() if r[0].lower() not in gizli_set]
+    ad_map = {r[0]: r[1] + (f" ({r[2]})" if r[2] else "") for r in tum_kul}
     kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or "", "son_gorulme": r[4] or ""} for r in tum_kul]
 
     c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar WHERE tur != 'ozel' ORDER BY id ASC")
@@ -262,21 +273,28 @@ def oda_olustur():
 @app.route("/api/oda_sil", methods=["POST"])
 def oda_sil():
     d = request.json
-    kod = d.get("oda_kodu", "")
+    kod = d.get("oda_kodu", "").strip()
     benim_kadi = d.get("benim_kadi", "").strip().lower()
     if not kod or kod == "genel":
         return jsonify({"ok": False, "mesaj": "Genel sohbet odasi silinemez, ancak icindeki mesajlari basili tutarak silebilirsiniz."})
     conn = db_baglan()
     c = conn.cursor()
     if kod.startswith("ozel_") and benim_kadi:
-        c.execute("INSERT INTO gizli_mesajlar (kadi, mesaj_id) SELECT %s, id FROM mesajlar WHERE oda_kodu=%s ON CONFLICT DO NOTHING", (benim_kadi, kod))
+        parcalar = kod.split("_")[1:]
+        alternatif_kod = "ozel_" + "_".join(reversed(parcalar)) if len(parcalar) == 2 else kod
+        c.execute("INSERT INTO gizli_mesajlar (kadi, mesaj_id) SELECT %s, id FROM mesajlar WHERE oda_kodu IN (%s, %s) ON CONFLICT DO NOTHING", (benim_kadi, kod, alternatif_kod))
+        c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
+        for p in parcalar:
+            if p and p.lower() != benim_kadi:
+                c.execute("INSERT INTO gizli_kisiler (kadi, hedef_kadi) VALUES (%s, %s) ON CONFLICT DO NOTHING", (benim_kadi, p.lower()))
         conn.commit()
         conn.close()
-        return jsonify({"ok": True, "mesaj": "Sohbet gecmisi sadece sizin telefonunuzdan temizlendi."})
+        return jsonify({"ok": True, "mesaj": "Sohbet baglantisi ve gecmisi kalici olarak silindi."})
     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
     c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
+
     return jsonify({"ok": True, "mesaj": "Sohbet odasi silindi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
