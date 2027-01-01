@@ -342,7 +342,7 @@ function peerOlustur(karsiKadi, karsiEtiket) {
   if (m.hedef_kadi && m.hedef_kadi.toLowerCase() !== aktifKul.kadi.toLowerCase()) return;
   if (m.tip === "arama_istegi") {
     if (m.arayan_kadi === aktifKul.kadi) return;
-    if (m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.includes(aktifKul.kadi)) return;
+    if (!m.hedef_kadi && m.oda_kodu && m.oda_kodu.startsWith("ozel_") && !m.oda_kodu.toLowerCase().includes(aktifKul.kadi.toLowerCase())) return;
     if (aktifAramaId && aktifAramaId === m.cagri_id) return;
     bekleyenArama = m;
     const androidUygulamasiMi = !!(window.AndroidKoprusu || /; wv\)/i.test(navigator.userAgent));
