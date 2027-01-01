@@ -299,27 +299,27 @@ function iletisimListesiCiz(q) {
   const kutu = document.getElementById("iletisim-kisi-liste");
   if (!kutu) return;
   const ara = (q || "").toLowerCase().trim();
-  const liste = ((typeof tumVeri !== "undefined" && tumVeri.kisiler) || []).filter(k =>
-    !ara || (k.ad || "").toLowerCase().includes(ara) || (k.telefon || "").includes(ara) || (k.kadi || "").toLowerCase().includes(ara)
-  );
+    const liste = ((typeof tumVeri !== "undefined" && tumVeri.kisiler) || []).filter(k =>
+        (k.gorunen_ad || k.ad || "").toLowerCase().includes(ara) || (k.telefon || "").includes(ara) || (k.kadi || "").toLowerCase().includes(ara)
+    );
     kutu.innerHTML = liste.length ? liste.map(k => {
-        const gAd = (k.ad || k.kadi).replace(/'/g, "\\'");
-        const oda = ["ozel", aktifKul?.kadi || "", k.kadi].sort((a, b) => a === "ozel" ? -1 : (b === "ozel" ? 1 : a.localeCompare(b))).join("_");
+        const gAd = (k.gorunen_ad || k.ad || k.kadi).replace(/'/g, "\\'");
+        const oda = "ozel_" + [aktifKul?.kadi || "", k.kadi].sort().join("_");
         return `<div class="ayar-satir" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
             <div style="flex:1; cursor:pointer;" onclick="ayarModalKapat(); if(typeof odayaGir==='function') odayaGir('${oda}','${gAd}');">
-                <div><b>${k.ad || k.kadi}</b></div>
+                <div><b>${k.gorunen_ad || k.ad || k.kadi}</b></div>
                 <div style="font-size:12px; color:#667781;">📞 ${k.telefon || "Numara kayıtlı değil"}</div>
             </div>
             <div style="display:flex; align-items:center; gap:6px;">
                 <button type="button" onclick="ayarModalKapat(); if(typeof odayaGir==='function') odayaGir('${oda}','${gAd}');" style="width:auto; margin:0; padding:6px 10px; background:#e8f5e9; color:#00a884; border:none; border-radius:8px; font-weight:bold; cursor:pointer;" title="Sohbeti Aç">💬</button>
-                <button type="button" onclick="event.stopPropagation(); iletisimSohbetSil('${oda}','${gAd}');" style="width:auto; margin:0; padding:6px 10px; background:#ffebee; color:#c62828; border:none; border-radius:8px; font-weight:bold; cursor:pointer;" title="Sohbeti Sil">🗑️</button>
+                <button type="button" onclick="event.stopPropagation(); iletisimSohbetSil('${oda}','${k.kadi}','${gAd}');" style="width:auto; margin:0; padding:6px 10px; background:#ffebee; color:#c62828; border:none; border-radius:8px; font-weight:bold; cursor:pointer;" title="Sohbeti Sil">🗑️</button>
             </div>
         </div>`;
     }).join("") : `<div style="color:#8696a0; text-align:center; padding:16px;">Kayıtlı kişi bulunamadı.</div>`;
 }
 
-async function iletisimSohbetSil(odaKodu, kisiAd) {
-    if (!confirm(`${kisiAd} ile olan sohbet geçmişi silinsin mi?`)) return;
+async function iletisimSohbetSil(odaKodu, hedefKadi, kisiAd) {
+    if (!confirm(`${kisiAd} ile olan sohbet bağlantısı ve geçmişi silinsin mi?`)) return;
     try {
         const res = await fetch("/api/oda_sil", {
             method: "POST",
@@ -329,6 +329,9 @@ async function iletisimSohbetSil(odaKodu, kisiAd) {
         const d = await res.json();
         alert(d.mesaj || (d.ok ? "Sohbet silindi." : "Sohbet silinemedi."));
         if (d.ok) {
+            if (typeof tumVeri !== "undefined" && Array.isArray(tumVeri.kisiler)) {
+                tumVeri.kisiler = tumVeri.kisiler.filter(k => k.kadi !== hedefKadi);
+            }
             if (typeof anaEkraniAc === "function") await anaEkraniAc(true);
             iletisimListesiCiz(document.getElementById("iletisim-ara-inp")?.value || "");
         }
