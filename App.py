@@ -203,12 +203,8 @@ def veriler():
         tr_zaman = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
         c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
         conn.commit()
-        c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
-    conn.commit()
-    c.execute("SELECT hedef_kadi FROM gizli_kisiler WHERE kadi=%s", (kadi,))
-    gizli_set = {r[0].lower() for r in c.fetchall() if r[0]}
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
-    tum_kul = [r for r in c.fetchall() if r[0].lower() not in gizli_set]
+       c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
+    tum_kul = c.fetchall()
     ad_map = {r[0]: r[1] + (f" ({r[2]})" if r[2] else "") for r in tum_kul}
     kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or "", "son_gorulme": r[4] or ""} for r in tum_kul]
 
@@ -224,8 +220,6 @@ def veriler():
     for (okod,) in c.fetchall():
         parcalar = [p for p in okod.replace("ozel_", "", 1).split("_") if p != kadi]
         karsi_kadi = parcalar[0] if parcalar else ""
-        if karsi_kadi.lower() in gizli_set:
-            continue
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
 
@@ -278,18 +272,13 @@ def oda_sil():
         parcalar = kod.split("_")[1:]
         alternatif_kod = "ozel_" + "_".join(reversed(parcalar)) if len(parcalar) == 2 else kod
         c.execute("INSERT INTO gizli_mesajlar (kadi, mesaj_id) SELECT %s, id FROM mesajlar WHERE oda_kodu IN (%s, %s) ON CONFLICT DO NOTHING", (benim_kadi, kod, alternatif_kod))
-        c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
-        for p in parcalar:
-            if p and p.lower() != benim_kadi:
-                c.execute("INSERT INTO gizli_kisiler (kadi, hedef_kadi) VALUES (%s, %s) ON CONFLICT DO NOTHING", (benim_kadi, p.lower()))
         conn.commit()
         conn.close()
-        return jsonify({"ok": True, "mesaj": "Sohbet baglantisi ve gecmisi kalici olarak silindi."})
-    c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
+        return jsonify({"ok": True, "mesaj": "Sohbet gecmisi kalici olarak temizlendi."})
+     c.execute("DELETE FROM mesajlar WHERE oda_kodu=%s", (kod,))
     c.execute("DELETE FROM odalar WHERE oda_kodu=%s", (kod,))
     conn.commit()
     conn.close()
-
     return jsonify({"ok": True, "mesaj": "Sohbet odasi silindi."})
 
 @app.route("/api/oda_dogrula", methods=["POST"])
