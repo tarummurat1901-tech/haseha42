@@ -201,17 +201,8 @@ def veriler():
     if kadi:
         globals()["aktif_kullanici_zaman"][kadi] = datetime.now().timestamp()
         tr_zaman = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
-                c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
+        c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
         conn.commit()
-    c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
-    c.execute("SELECT hedef_kadi FROM gizli_kisiler WHERE kadi=%s", (kadi,))
-    gizli_set = {r[0].lower() for r in c.fetchall() if r[0]}
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
-    tum_kul = [r for r in c.fetchall() if r[0].lower() not in gizli_set]
-    ad_map = {r[0]: r[1] + (f" ({r[2]})" if r[2] else "") for r in tum_kul}
-    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or "", "son_gorulme": r[4] or ""} for r in tum_kul]
-
-    conn.commit()
     c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
     c.execute("SELECT hedef_kadi FROM gizli_kisiler WHERE kadi=%s", (kadi,))
     gizli_set = {r[0].lower() for r in c.fetchall() if r[0]}
