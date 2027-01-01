@@ -428,6 +428,24 @@ document.addEventListener("click", (e) => {
     }).catch(() => {});
   }
 
+    const sunucuSonBildirimKontrol = () => {
+    let t = 0;
+    const iv = setInterval(() => {
+      t++;
+      if (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) {
+        clearInterval(iv);
+        fetch(`/api/son_bildirim_oda?kadi=${encodeURIComponent(aktifKul.kadi)}`)
+          .then(r => r.json())
+          .then(d => { if (d && d.oda_kodu) acHedefOda(d.oda_kodu, d.oda_adi); })
+          .catch(() => {});
+      } else if (t > 40) clearInterval(iv);
+    }, 300);
+  };
+  if (!hedefOda) sunucuSonBildirimKontrol();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") sunucuSonBildirimKontrol();
+  });
+
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (e) => {
       if (e.data?.tip === "bildirim_tiklandi" && e.data.oda_kodu) {
@@ -435,7 +453,6 @@ document.addEventListener("click", (e) => {
       }
     });
   }
- const dBox = document.createElement("div"); dBox.style.cssText = "position:fixed;top:0;left:0;right:0;background:#ffeb3b;color:#000;font-size:11px;z-index:999999;padding:4px;"; dBox.textContent = "TEST-V2 | URL:" + location.href; document.body.appendChild(dBox); setTimeout(() => dBox.remove(), 6000);
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
 if (isIos) {
