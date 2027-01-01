@@ -64,10 +64,11 @@ function ayarAltEkranAc(ekran) {
   if (ekran === "ana") {
     window._ayarAltAcik = false;
     if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
-    icerik.innerHTML = `<div style="font-weight:bold; font-size:16px; margin-bottom:12px;">⚙️ Ayarlar</div>
-      <div class="ayar-satir" onclick="ayarAltSayfaGecis('iletisim')"><span>📇 <b>İletişim bilgileri</b></span><span>›</span></div>
+        icerik.innerHTML = `<div style="font-weight:bold; font-size:16px; margin-bottom:12px;">⚙️ Ayarlar</div>
+      <div class="ayar-satir" onclick="ayarAltSayfaGecis('iletisim')"><span>📋 <b>İletişim bilgileri</b></span><span>›</span></div>
       <div class="ayar-satir" onclick="ayarAltSayfaGecis('bildirim')"><span>🔔 <b>Bildirim ayarı</b></span><span>›</span></div>
       <div class="ayar-satir" onclick="ayarAltSayfaGecis('engellenenler')"><span>🚫 <b>Engellenenler</b></span><span>›</span></div>
+      <div class="ayar-satir" onclick="ayarAltSayfaGecis('ios')"><span>🍎 <b>iPhone Kurulumu</b></span><span>›</span></div>
       <button class="ikincil" style="margin-top:12px;" onclick="ayarModalKapat()">Kapat</button>`;
   }
 }
@@ -78,6 +79,10 @@ function ayarAltSayfaGecis(alt) {
   if (alt === "iletisim") iletisimBilgileriPencereAc();
   else if (alt === "bildirim") bildirimAyarPencereAc();
   else if (alt === "engellenenler") engellenenlerPencereAc();
+  else if (alt === "ios") {
+    const icerik = document.getElementById("ayar-alt-pencere-icerik");
+    if (icerik) icerik.innerHTML = `<div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><button onclick="ayarAltEkranAc('ana')" style="width:auto;padding:6px 12px;margin:0;background:#eee;color:#111;">‹ Geri</button><b>🍎 iPhone Kurulumu</b></div><div style="font-size:13px;line-height:1.6;">1. Siteyi <b>Safari</b> tarayıcısında açın.<br>2. Alt menüdeki <b>Paylaş (⍐)</b> simgesine basın.<br>3. Listeden <b>"Ana Ekrana Ekle"</b> seçeneğine dokunun.<br>4. Ana ekrandaki ikondan uygulamayı açıp bildirim iznini onaylayın.</div>`;
+  }
 }
 
 function engellenenlerPencereAc() {
@@ -411,5 +416,19 @@ document.addEventListener("click", (e) => {
         acHedefOda(e.data.oda_kodu, e.data.oda_adi);
       }
     });
+}
+
+const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+if (isIos) {
+  document.head.insertAdjacentHTML("beforeend", '<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="apple-touch-icon" href="/static/ikon.png">');
+  if (!isStandalone && !localStorage.getItem("iosKurulumKapat")) {
+    const kutu = document.createElement("div");
+    kutu.style.cssText = "position:fixed;bottom:14px;left:12px;right:12px;background:#075e54;color:#fff;padding:12px 14px;border-radius:12px;z-index:99999;font-size:13px;box-shadow:0 4px 12px rgba(0,0,0,0.3);display:flex;align-items:center;justify-content:space-between;gap:10px;";
+    kutu.innerHTML = '<span>📱 <b>iPhone Kurulumu:</b> Alttaki <b>Paylaş (⍐)</b> butonuna basıp <b>"Ana Ekrana Ekle"</b> seçin.</span><button style="background:rgba(255,255,255,0.2);border:none;color:#fff;padding:5px 9px;border-radius:8px;font-weight:bold;">✕</button>';
+    kutu.querySelector("button").onclick = () => { localStorage.setItem("iosKurulumKapat", "1"); kutu.remove(); };
+    document.body.appendChild(kutu);
   }
+}
 })();
+
