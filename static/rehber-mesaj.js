@@ -987,29 +987,60 @@ async function medyaAciklamaIleGonder(inputId) {
 (function bildirimVeSesYoneticisiBaslat() {
     const _sonBilinenSonMesajMap = new Map();
     let _ilkYuklemeTamam = false;
+    let _sonBenimGonderimTs = 0;
 
-    function _acikOdaMi(odaKodu) {
-        if (typeof aktifOda === "undefined" || !aktifOda || !odaKodu) return false;
+    function _acikOdaGorunurMu(hedefOda) {
         if (document.visibilityState === "hidden") return false;
-        const alan = document.getElementById("sohbet-alani");
-        if (alan && alan.classList.contains("gizli")) return false;
-        return String(aktifOda) === String(odaKodu);
+        const sohbetAlan = document.getElementById("sohbet-alani");
+        if (!sohbetAlan || sohbetAlan.classList.contains("gizli")) return false;
+        if (typeof aktifOda === "undefined" || !aktifOda) return false;
+        if (!hedefOda) return true;
+        return String(aktifOda) === String(hedefOda);
     }
 
+    // 3. Madde: Bildirime tiklanip uygulama acildiginda/odaklandiginda bildirim sesini durdur
+    window.addEventListener("focus", () => {
+        if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+    });
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible" && typeof bildirimSesiDurdur === "function") {
+            bildirimSesiDurdur();
+        }
+    });
+    if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.addEventListener("message", (ev) => {
+            if (ev && ev.data && ev.data.tip === "BILDIRIM_TIKLANDI") {
+                if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+            }
+        });
+    }
+
+    // 4. Madde: Kendi mesaj gonderimimizi takip et (kendi mesajimizda bildirim sesi calmasin)
+    document.addEventListener("click", (e) => {
+        if (e.target.closest("#ikon-sag-gonder") || e.target.closest("#btn-gonder")) {
+            _sonBenimGonderimTs = Date.now();
+        }
+    }, true);
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && document.activeElement && document.activeElement.id === "mesaj-input") {
+            _sonBenimGonderimTs = Date.now();
+        }
+    }, true);
+
+    // 1. Madde: Tarayici Notification ve ServiceWorker showNotification acik odada engelle
     if (typeof window.Notification === "function") {
         const OrjNotification = window.Notification;
         const SarmalNotification = function(baslik, secenekler) {
-            if (typeof aktifOda !== "undefined" && aktifOda && document.visibilityState === "visible") {
-                const sohbetAlan = document.getElementById("sohbet-alani");
-                if (sohbetAlan && !sohbetAlan.classList.contains("gizli")) {
-                    const aktifBaslik = (document.getElementById("sohbet-baslik")?.innerText || "").trim().toLowerCase();
-                    const bildirimBaslik = String(baslik || "").trim().toLowerCase();
-                    if (!aktifBaslik || !bildirimBaslik || bildirimBaslik.includes(aktifBaslik) || aktifBaslik.includes(bildirimBaslik)) {
-                        return { close: () => {}, onclick: null };
-                    }
-                }
+            if (_acikOdaGorunurMu()) {
+                return { close: () => {}, onclick: null };
             }
-            return new OrjNotification(baslik, secenekler);
+            const bildirim = new OrjNotification(baslik, secenekler);
+            bildirim.onclick = function() {
+                if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+                window.focus();
+                bildirim.close();
+            };
+            return bildirim;
         };
         SarmalNotification.permission = OrjNotification.permission;
         SarmalNotification.requestPermission = OrjNotification.requestPermission.bind(OrjNotification);
@@ -1019,11 +1050,8 @@ async function medyaAciklamaIleGonder(inputId) {
     if ("serviceWorker" in navigator && window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype.showNotification) {
         const _orjShowNotif = ServiceWorkerRegistration.prototype.showNotification;
         ServiceWorkerRegistration.prototype.showNotification = function(baslik, secenekler) {
-            if (typeof aktifOda !== "undefined" && aktifOda && document.visibilityState === "visible") {
-                const sohbetAlan = document.getElementById("sohbet-alani");
-                if (sohbetAlan && !sohbetAlan.classList.contains("gizli")) {
-                    return Promise.resolve();
-                }
+            if (_acikOdaGorunurMu()) {
+                return Promise.resolve();
             }
             return _orjShowNotif.call(this, baslik, secenekler);
         };
@@ -1045,7 +1073,10 @@ async function medyaAciklamaIleGonder(inputId) {
             if (imza && imza !== eskiImza) {
                 _sonBilinenSonMesajMap.set(o.oda_kodu, imza);
                 const gonderen = (o.son_gonderen || "").toLowerCase();
-                if (_ilkYuklemeTamam && o.son_mesaj && (!benim || gonderen !== benim)) {
+                const benimGonderimimMi = (benim && gonderen === benim) || (Date.now() - _sonBenimGonderimTs < 4000);
+                // 2. Madde: Acik olan sohbet odasina mesaj sessiz dussun; sadece baska odadaysa ses calsin
+                const buOdaSuAnAcik = _acikOdaGorunurMu(o.oda_kodu);
+                if (_ilkYuklemeTamam && o.son_mesaj && !benimGonderimimMi && !buOdaSuAnAcik) {
                     yeniGelenVar = true;
                     sonGonderen = gonderen;
                 }
@@ -1062,10 +1093,14 @@ async function medyaAciklamaIleGonder(inputId) {
     if (typeof _orjMesajCiz === "function") {
         window.mesajCiz = function(m) {
             const oncekiEl = m && m.id ? document.getElementById(`msg-${m.id}`) : null;
+            if (m && m.kadi && typeof aktifKul !== "undefined" && aktifKul && m.kadi === aktifKul.kadi) {
+                _sonBenimGonderimTs = Date.now();
+            }
             _orjMesajCiz.apply(this, arguments);
             if (!oncekiEl && m && m.kadi && typeof aktifKul !== "undefined" && aktifKul && m.kadi !== aktifKul.kadi) {
                 const fark = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 0;
-                if (!m.olusturma_ts || fark < 15000) {
+                const buOdaSuAnAcik = _acikOdaGorunurMu(m.oda_kodu || (typeof aktifOda !== "undefined" ? aktifOda : ""));
+                if ((!m.olusturma_ts || fark < 15000) && !buOdaSuAnAcik) {
                     if (typeof window.seciliBildirimSesiCal === "function") {
                         window.seciliBildirimSesiCal(m.kadi);
                     }
@@ -1073,6 +1108,14 @@ async function medyaAciklamaIleGonder(inputId) {
             }
         };
     }
+
+    // Service Worker'a su an hangi odanin acik oldugunu bildir
+    setInterval(() => {
+        if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+            const suAnAcikOda = _acikOdaGorunurMu() ? String(aktifOda) : "";
+            navigator.serviceWorker.controller.postMessage({ tip: "AKTIF_ODA_DURUM", oda: suAnAcikOda });
+        }
+    }, 1000);
 
     setInterval(_yeniMesajSesKontrol, 1500);
 })();
