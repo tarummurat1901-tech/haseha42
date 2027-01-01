@@ -396,18 +396,22 @@ document.addEventListener("click", (e) => {
   }
 }, true);
 (function() {
-      let perde = null;
+  let perde = null;
   const perdeAc = () => {
-    if (perde || !document.body) return;
+    if (perde) return;
     perde = document.createElement("div");
-    perde.style.cssText = "position:fixed;inset:0;background:#ece5dd;z-index:99998;display:flex;align-items:center;justify-content:center;font-size:15px;color:#075e54;font-weight:bold;";
-    perde.textContent = "Sohbet açılıyor...";
-    document.body.appendChild(perde);
+    perde.style.cssText = "position:fixed;inset:0;background:#ece5dd;z-index:2147483647;display:flex;align-items:center;justify-content:center;font-size:15px;color:#075e54;font-weight:bold;";
+    perde.textContent = "Postacı HaSeHa...";
+    (document.body || document.documentElement).appendChild(perde);
   };
   const perdeKapat = () => { if (perde) { perde.remove(); perde = null; } };
+  if (localStorage.length > 0) {
+    perdeAc();
+    setTimeout(perdeKapat, 3500);
+  }
 
   const acHedefOda = (odaKodu, odaAdi) => {
-    if (!odaKodu) return;
+    if (!odaKodu) { perdeKapat(); return; }
     perdeAc();
     let deneme = 0;
     const tmr = setInterval(() => {
@@ -423,13 +427,13 @@ document.addEventListener("click", (e) => {
           if (kisi) ad = kisi.ad || kisi.gorunen_ad || kisi.kadi;
         }
         odayaGir(odaKodu, ad);
-        perdeKapat();
+        setTimeout(perdeKapat, 80);
         history.replaceState({}, "", "/");
       } else if (deneme > 150) {
         clearInterval(tmr);
         perdeKapat();
       }
-    }, 80);
+    }, 50);
   };
 
   const p = new URLSearchParams(window.location.search);
@@ -457,10 +461,16 @@ document.addEventListener("click", (e) => {
         clearInterval(iv);
         fetch(`/api/son_bildirim_oda?kadi=${encodeURIComponent(aktifKul.kadi)}`)
           .then(r => r.json())
-          .then(d => { if (d && d.oda_kodu) acHedefOda(d.oda_kodu, d.oda_adi); })
-          .catch(() => {});
-      } else if (t > 120) clearInterval(iv);
-    }, 80);
+          .then(d => {
+            if (d && d.oda_kodu) acHedefOda(d.oda_kodu, d.oda_adi);
+            else perdeKapat();
+          })
+          .catch(() => perdeKapat());
+      } else if (t > 80) {
+        clearInterval(iv);
+        perdeKapat();
+      }
+    }, 50);
   };
   if (!hedefOda) sunucuSonBildirimKontrol();
   document.addEventListener("visibilitychange", () => {
