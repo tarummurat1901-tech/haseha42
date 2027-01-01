@@ -435,7 +435,7 @@ document.addEventListener("click", (e) => {
       }
     });
   }
-
+ const dBox = document.createElement("div"); dBox.style.cssText = "position:fixed;top:0;left:0;right:0;background:#ffeb3b;color:#000;font-size:11px;z-index:999999;padding:4px;"; dBox.textContent = "TEST-V2 | URL:" + location.href; document.body.appendChild(dBox); setTimeout(() => dBox.remove(), 6000);
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
 if (isIos) {
