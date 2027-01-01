@@ -983,3 +983,96 @@ async function medyaAciklamaIleGonder(inputId) {
     });
     setInterval(anaListeGorunumGuncelle, 1200);
 })();
+
+(function bildirimVeSesYoneticisiBaslat() {
+    const _sonBilinenSonMesajMap = new Map();
+    let _ilkYuklemeTamam = false;
+
+    function _acikOdaMi(odaKodu) {
+        if (typeof aktifOda === "undefined" || !aktifOda || !odaKodu) return false;
+        if (document.visibilityState === "hidden") return false;
+        const alan = document.getElementById("sohbet-alani");
+        if (alan && alan.classList.contains("gizli")) return false;
+        return String(aktifOda) === String(odaKodu);
+    }
+
+    if (typeof window.Notification === "function") {
+        const OrjNotification = window.Notification;
+        const SarmalNotification = function(baslik, secenekler) {
+            if (typeof aktifOda !== "undefined" && aktifOda && document.visibilityState === "visible") {
+                const sohbetAlan = document.getElementById("sohbet-alani");
+                if (sohbetAlan && !sohbetAlan.classList.contains("gizli")) {
+                    const aktifBaslik = (document.getElementById("sohbet-baslik")?.innerText || "").trim().toLowerCase();
+                    const bildirimBaslik = String(baslik || "").trim().toLowerCase();
+                    if (!aktifBaslik || !bildirimBaslik || bildirimBaslik.includes(aktifBaslik) || aktifBaslik.includes(bildirimBaslik)) {
+                        return { close: () => {}, onclick: null };
+                    }
+                }
+            }
+            return new OrjNotification(baslik, secenekler);
+        };
+        SarmalNotification.permission = OrjNotification.permission;
+        SarmalNotification.requestPermission = OrjNotification.requestPermission.bind(OrjNotification);
+        window.Notification = SarmalNotification;
+    }
+
+    if ("serviceWorker" in navigator && window.ServiceWorkerRegistration && ServiceWorkerRegistration.prototype.showNotification) {
+        const _orjShowNotif = ServiceWorkerRegistration.prototype.showNotification;
+        ServiceWorkerRegistration.prototype.showNotification = function(baslik, secenekler) {
+            if (typeof aktifOda !== "undefined" && aktifOda && document.visibilityState === "visible") {
+                const sohbetAlan = document.getElementById("sohbet-alani");
+                if (sohbetAlan && !sohbetAlan.classList.contains("gizli")) {
+                    return Promise.resolve();
+                }
+            }
+            return _orjShowNotif.call(this, baslik, secenekler);
+        };
+    }
+
+    function _yeniMesajSesKontrol() {
+        if (typeof tumVeri === "undefined" || !tumVeri || !Array.isArray(tumVeri.odalar)) return;
+        const benim = (typeof aktifKul !== "undefined" && aktifKul && aktifKul.kadi) ? aktifKul.kadi.toLowerCase() : "";
+        let yeniGelenVar = false;
+        let sonGonderen = "";
+
+        tumVeri.odalar.forEach(o => {
+            const imza = `${o.son_tarih || ""}|${o.son_mesaj || ""}`;
+            if (!_sonBilinenSonMesajMap.has(o.oda_kodu)) {
+                _sonBilinenSonMesajMap.set(o.oda_kodu, imza);
+                return;
+            }
+            const eskiImza = _sonBilinenSonMesajMap.get(o.oda_kodu);
+            if (imza && imza !== eskiImza) {
+                _sonBilinenSonMesajMap.set(o.oda_kodu, imza);
+                const gonderen = (o.son_gonderen || "").toLowerCase();
+                if (_ilkYuklemeTamam && o.son_mesaj && (!benim || gonderen !== benim)) {
+                    yeniGelenVar = true;
+                    sonGonderen = gonderen;
+                }
+            }
+        });
+
+        _ilkYuklemeTamam = true;
+        if (yeniGelenVar && typeof window.seciliBildirimSesiCal === "function") {
+            window.seciliBildirimSesiCal(sonGonderen);
+        }
+    }
+
+    const _orjMesajCiz = window.mesajCiz;
+    if (typeof _orjMesajCiz === "function") {
+        window.mesajCiz = function(m) {
+            const oncekiEl = m && m.id ? document.getElementById(`msg-${m.id}`) : null;
+            _orjMesajCiz.apply(this, arguments);
+            if (!oncekiEl && m && m.kadi && typeof aktifKul !== "undefined" && aktifKul && m.kadi !== aktifKul.kadi) {
+                const fark = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 0;
+                if (!m.olusturma_ts || fark < 15000) {
+                    if (typeof window.seciliBildirimSesiCal === "function") {
+                        window.seciliBildirimSesiCal(m.kadi);
+                    }
+                }
+            }
+        };
+    }
+
+    setInterval(_yeniMesajSesKontrol, 1500);
+})();
