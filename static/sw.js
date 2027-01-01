@@ -93,20 +93,19 @@ self.addEventListener("notificationclick", (event) => {
   const odaKodu = veri.oda_kodu || veri.oda || "";
   const odaAdi = veri.oda_adi || veri.gonderen_ad || veri.gonderen || "Sohbet";
   const hedefUrl = odaKodu ? `/?oda=${encodeURIComponent(odaKodu)}&ad=${encodeURIComponent(odaAdi)}#oda=${encodeURIComponent(odaKodu)}` : "/";
-  event.waitUntil(
-    clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (pencereListesi) => {
-      for (const pencere of pencereListesi) {
-        if ("focus" in pencere) {
-          await pencere.focus();
-          if (odaKodu) {
-            pencere.postMessage({ tip: "bildirim_tiklandi", oda_kodu: odaKodu, oda_adi: odaAdi });
-          }
-          return;
-        }
+  event.waitUntil((async () => {
+    if (odaKodu) {
+      const c = await caches.open("haseha-hedef");
+      await c.put("/hedef-oda", new Response(JSON.stringify({ oda_kodu: odaKodu, oda_adi: odaAdi, t: Date.now() })));
+    }
+    const pencereListesi = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const pencere of pencereListesi) {
+      if ("focus" in pencere) {
+        await pencere.focus();
+        if (odaKodu) pencere.postMessage({ tip: "bildirim_tiklandi", oda_kodu: odaKodu, oda_adi: odaAdi });
+        return;
       }
-      if (clients.openWindow) {
-        return clients.openWindow(hedefUrl);
-      }
-    })
-  );
+    }
+    if (clients.openWindow) return clients.openWindow(hedefUrl);
+  })());
 
