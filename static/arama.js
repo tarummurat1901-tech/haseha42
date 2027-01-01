@@ -537,27 +537,13 @@ async function kameraYonDegistir() {
     alert("Kamera yönü değiştirilemedi: " + e.message);
   }
 }
-function gorusmeyeKisiEkleAc() {
-  const liste = document.getElementById("davet-kisi-listesi");
-  liste.innerHTML = "";
-  (tumVeri.kisiler || []).forEach(k => {
-    if (k.kadi === aktifKul.kadi || peerMap[k.kadi]) return;
-    liste.innerHTML += `<div class="oge"><span>👤 ${k.gorunen_ad}</span><button onclick="gorusmeyeKisiDavetEt('${k.kadi}')" style="width:auto; margin:0; padding:6px 12px; background:#128c7e; font-size:13px;">Ekle</button></div>`;
-  });
-  if (!liste.innerHTML) liste.innerHTML = `<div style="padding:12px; color:#666; font-size:13px;">Eklenecek baska kisi bulunamadi.</div>`;
-  document.getElementById("modal-gorusme-davet").classList.remove("gizli");
-}
-
-function gorusmeyeKisiDavetEt(hedefKadi) {
-  document.getElementById("modal-gorusme-davet").classList.add("gizli");
-  const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-  ws.send(JSON.stringify({
-    tip: "arama_istegi", cagri_id: aktifAramaId, oda_kodu: "",
-    tur: aktifAramaTur, arayan_kadi: aktifKul.kadi,
-    arayan_etiket: etiket, hedef_kadi: hedefKadi
-  }));
-  alert("Davet gonderildi, kisi cevapladiginda gorusmeye eklenecek.");
-}
+(function konferansModulYukle() {
+  if (document.getElementById("script-konferans-js")) return;
+  const s = document.createElement("script");
+  s.id = "script-konferans-js";
+  s.src = "/static/konferans.js?v=" + Date.now();
+  document.head.appendChild(s);
+})();
 
 function gorusmeyiBitir(bildir = true) {
   zilSesiDurdur();
