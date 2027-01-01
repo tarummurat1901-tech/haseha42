@@ -595,4 +595,7 @@ function gorusmeyiBitir(bildir = true) {
   document.getElementById("modal-gelen-arama").classList.add("gizli");
   document.getElementById("modal-aktif-gorusme").classList.add("gizli");
   document.querySelectorAll("[id^='vid-kutu-'], [id^='ses-kutu-']").forEach(el => el.remove());
+  window._konferansYonetici = "";
+  window._katilimSirasi = [];
+  window._katilimciEtiketleri = {};
 }
