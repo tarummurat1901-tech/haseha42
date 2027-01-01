@@ -62,34 +62,40 @@ function _konferansKontrolleriGuncelle() {
     if (!panel) {
       panel = document.createElement("div");
       panel.className = "konf-yonetici-panel";
-      panel.style.cssText = "position:absolute; top:6px; right:6px; display:flex; gap:5px; z-index:30; background:rgba(0,0,0,0.72); padding:4px 7px; border-radius:8px; pointer-events:auto;";
+      panel.style.cssText = "position:absolute; top:8px; right:8px; display:flex; gap:6px; z-index:9999; background:rgba(0,0,0,0.78); padding:5px 8px; border-radius:10px; pointer-events:auto; touch-action:manipulation;";
       kart.style.position = "relative";
       kart.appendChild(panel);
     }
 
     const cikarBtn = yoneticiMi
-      ? `<button type="button" data-kadi="${kadi}" data-eylem="cikar" title="Görüşmeden Çıkar" style="width:auto;margin:0;padding:4px 8px;font-size:13px;background:#c62828;color:#fff;border:none;border-radius:6px;cursor:pointer;">❌</button>`
+      ? `<button type="button" data-kadi="${kadi}" data-eylem="cikar" title="Görüşmeden Çıkar" style="width:auto;margin:0;padding:6px 10px;font-size:14px;background:#c62828;color:#fff;border:none;border-radius:6px;cursor:pointer;touch-action:manipulation;">❌</button>`
       : "";
 
     panel.innerHTML = `
-      <button type="button" data-kadi="${kadi}" data-eylem="ses" title="Sesini Kapat/Aç" style="width:auto;margin:0;padding:4px 8px;font-size:13px;background:${sesKapali ? "#c62828" : "#37474f"};color:#fff;border:none;border-radius:6px;cursor:pointer;">${sesKapali ? "🔇" : "🔊"}</button>
-      <button type="button" data-kadi="${kadi}" data-eylem="kamera" title="Görüntüsünü Kapat/Aç" style="width:auto;margin:0;padding:4px 8px;font-size:13px;background:${goruntuKapali ? "#c62828" : "#37474f"};color:#fff;border:none;border-radius:6px;cursor:pointer;">${goruntuKapali ? "🚫" : "📷"}</button>
+      <button type="button" data-kadi="${kadi}" data-eylem="ses" title="Sesini Kapat/Aç" style="width:auto;margin:0;padding:6px 10px;font-size:14px;background:${sesKapali ? "#c62828" : "#37474f"};color:#fff;border:none;border-radius:6px;cursor:pointer;touch-action:manipulation;">${sesKapali ? "🔇" : "🔊"}</button>
+      <button type="button" data-kadi="${kadi}" data-eylem="kamera" title="Görüntüsünü Kapat/Aç" style="width:auto;margin:0;padding:6px 10px;font-size:14px;background:${goruntuKapali ? "#c62828" : "#37474f"};color:#fff;border:none;border-radius:6px;cursor:pointer;touch-action:manipulation;">${goruntuKapali ? "🚫" : "📷"}</button>
       ${cikarBtn}
     `;
   });
 }
 
-document.addEventListener("click", (e) => {
+let _sonKonfPanelDokunma = 0;
+function _konfPanelTetikle(e) {
   const btn = e.target.closest(".konf-yonetici-panel button");
   if (!btn) return;
   e.preventDefault();
   e.stopPropagation();
+  const simdi = Date.now();
+  if (simdi - _sonKonfPanelDokunma < 350) return;
+  _sonKonfPanelDokunma = simdi;
   const hedefKadi = btn.getAttribute("data-kadi");
   const eylem = btn.getAttribute("data-eylem");
   if (hedefKadi && eylem) {
     konferansYoneticiIslem(hedefKadi, eylem);
   }
-}, true);
+}
+document.addEventListener("touchend", _konfPanelTetikle, { capture: true, passive: false });
+document.addEventListener("click", _konfPanelTetikle, true);
 
 function konferansYoneticiIslem(hedefKadi, eylem) {
   if (!hedefKadi) return;
