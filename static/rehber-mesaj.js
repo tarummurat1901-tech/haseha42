@@ -1141,23 +1141,15 @@ async function medyaAciklamaIleGonder(inputId) {
             }
         };
     }
-    // Odaya girince ve oda acik oldugu surece HICBIR sekilde bildirim sesi calmasin (index.html icinden cagrilsa bile)
-    let _kullaniciSesTikladiTs = 0;
-    document.addEventListener("click", (e) => {
-        if (e.target.closest("audio") || e.target.closest("[onclick*='ses']") || e.target.closest("[onclick*='oynat']")) {
-            _kullaniciSesTikladiTs = Date.now();
-        }
-    }, true);
-
-    if (typeof HTMLAudioElement !== "undefined" && HTMLAudioElement.prototype && HTMLAudioElement.prototype.play) {
-        const _orjAudioPlay = HTMLAudioElement.prototype.play;
-        HTMLAudioElement.prototype.play = function() {
-            const kullaniciBaslatti = (Date.now() - _kullaniciSesTikladiTs < 1500);
-            if (_acikOdaGorunurMu() && !kullaniciBaslatti) {
-                try { this.pause(); this.currentTime = 0; } catch (e) {}
-                return Promise.resolve();
+    // Sadece index.html icindeki dahili bildirim sesi fonksiyonu varsa oda acikken sustur (ayarlar testine dokunma)
+    if (typeof window.bildirimSesiCal === "function") {
+        const _orjDahiliSes = window.bildirimSesiCal;
+        window.bildirimSesiCal = function() {
+            if (_acikOdaGorunurMu()) return;
+            if (typeof window.seciliBildirimSesiCal === "function") {
+                return window.seciliBildirimSesiCal();
             }
-            return _orjAudioPlay.apply(this, arguments);
+            return _orjDahiliSes.apply(this, arguments);
         };
     }
 
