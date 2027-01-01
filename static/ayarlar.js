@@ -366,12 +366,21 @@ function _arayuzDuzelt() {
       altYaz.after(imza);
     }
   }
-    const dahaFazla = document.getElementById("daha-fazla-alani");
+  const dahaFazla = document.getElementById("daha-fazla-alani");
   if (dahaFazla) {
     dahaFazla.querySelectorAll("button").forEach(btn => {
       if (btn.textContent.includes("Ayarlar")) btn.setAttribute("onclick", "ayarModalPencereAc()");
       if (btn.textContent.includes("Yeni Grup")) btn.setAttribute("onclick", "odaModalAc()");
-        });
+    });
+  }
+  const liste = document.getElementById("sohbet-listesi") || document.getElementById("kisiler-listesi");
+  if (liste && !document.getElementById("ana-ekran-grup-btn")) {
+    const btn = document.createElement("div");
+    btn.id = "ana-ekran-grup-btn";
+    btn.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:11px 14px;background:#f0fdf4;border-bottom:1px solid #dcfce7;color:#075e54;font-weight:bold;font-size:14px;cursor:pointer;";
+    btn.innerHTML = '<span>👥 Yeni Grup / Gizli Oda Oluştur</span><span style="font-size:18px;">+</span>';
+    btn.onclick = () => { if (typeof window.odaModalAc === "function") window.odaModalAc(); };
+    liste.parentNode.insertBefore(btn, liste);
   }
 }
 
