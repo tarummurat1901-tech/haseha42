@@ -41,7 +41,7 @@ window.odaModalAc = function() {
   const modal = document.getElementById("modal-oda");
   if (!modal) return;
   document.body.appendChild(modal);
-  modal.style.zIndex = "99999";
+  modal.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:99999;";
   modal.classList.remove("gizli");
 };
 
