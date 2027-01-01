@@ -1017,14 +1017,16 @@ def paket_indir():
     apk_yol = os.path.join(app.config["UPLOAD_FOLDER"], "Postaci_HaSeHa_Guncel.apk")
     if not os.path.exists(apk_yol):
         return "Henuz sunucuya yuklenmis bir APK paketi bulunmuyor.", 404
-    return send_from_directory(
+    resp = send_from_directory(
         app.config["UPLOAD_FOLDER"],
         "Postaci_HaSeHa_Guncel.apk",
         as_attachment=True,
         download_name="Postaci_HaSeHa.apk",
-        mimetype="application/vnd.android.package-archive"
+        mimetype="application/octet-stream"
     )
-
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return resp
 
 @app.route("/kur")
 def uygulama_kur_sayfasi():
