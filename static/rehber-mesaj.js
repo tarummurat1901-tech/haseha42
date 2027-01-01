@@ -421,34 +421,36 @@ function emojiBarKapat() {
   if (bar) bar.classList.add("gizli");
 }
 
+function tumMesajlariSec() {
+    document.querySelectorAll("#mesajlar .mesaj-satir").forEach(satir => {
+        const id = Number(satir.dataset.msgId);
+        if (id && !seciliMesajIdleri.has(id)) {
+            cokluMesajSecimDegistir(id, true);
+        }
+    });
+}
+
 function mesajSecimVeEmojiAc(m, balonEl) {
-  const guncelM = mesajHafizaMap[m.id] || m;
-  seciliMesajObj = guncelM;
-  cokluSecimModu = true;
-  seciliMesajIdleri.clear();
-  document.getElementById("mesajlar").classList.add("coklu-secim-aktif");
-  document.getElementById("coklu-islem-bar").classList.remove("gizli");
-  cokluMesajSecimDegistir(guncelM.id, true);
-
-  const bar = document.getElementById("emoji-tepki-bar");
-  if (!bar || !balonEl) return;
-  bar.classList.remove("gizli");
-  const rect = balonEl.getBoundingClientRect();
-  const barYukseklik = 48;
-  const ustBosluk = rect.top;
-
-  let hedefTop = (ustBosluk > 115) ? (rect.top - barYukseklik - 8) : (rect.bottom + 8);
-  if (hedefTop + barYukseklik > window.innerHeight - 70) {
-    hedefTop = Math.max(62, rect.top - barYukseklik - 8);
-  }
-  bar.style.top = `${hedefTop}px`;
-  if (guncelM.kadi === aktifKul.kadi) {
-    bar.style.right = "14px";
-    bar.style.left = "auto";
-  } else {
-    bar.style.left = "14px";
-    bar.style.right = "auto";
-  }
+    const guncelM = mesajHafizaMap[m.id] || m;
+    seciliMesajObj = guncelM;
+    cokluSecimModu = true;
+    seciliMesajIdleri.clear();
+    document.getElementById("mesajlar").classList.add("coklu-secim-aktif");
+    const islemBar = document.getElementById("coklu-islem-bar");
+    islemBar.classList.remove("gizli");
+    if (!document.getElementById("btn-hepsini-sec")) {
+        const hepsiniSecBtn = document.createElement("button");
+        hepsiniSecBtn.id = "btn-hepsini-sec";
+        hepsiniSecBtn.type = "button";
+        hepsiniSecBtn.textContent = "☑️ Hepsini Seç";
+        hepsiniSecBtn.style.cssText = "width:auto; margin:0; padding:6px 10px; font-size:12px; background:#e8f5e9; color:#1b5e20; border:1px solid #81c784; border-radius:8px; font-weight:bold; cursor:pointer;";
+        hepsiniSecBtn.onclick = (e) => {
+            e.stopPropagation();
+            tumMesajlariSec();
+        };
+        islemBar.insertBefore(hepsiniSecBtn, islemBar.firstChild);
+    }
+    cokluMesajSecimDegistir(guncelM.id, true);
 }
 
 document.addEventListener("click", (e) => {
@@ -745,37 +747,72 @@ function mesajCiz(m) {
   div.style.userSelect = "none";
   div.innerHTML = `<div class="kim">${m.etiket}</div><div>${icerikHtml}</div>${ekHtml}<div class="alt"><span>${m.tarih}</span>${tikHtml}</div>`;
 
-  const tepkiKutu = document.createElement("div");
-  tepkiKutu.id = `tepki-${m.id}`;
-  tepkiKutu.className = "tepki-rozet-kutu";
+      const altTepkiSatir = document.createElement("div");
+    altTepkiSatir.style.cssText = `display:flex; align-items:center; gap:6px; margin-top:3px; justify-content:${benim ? "flex-end" : "flex-start"};`;
 
-  div.addEventListener("click", (e) => {
-    if (cokluSecimModu) {
-      e.preventDefault();
-      e.stopPropagation();
-      cokluMesajSecimDegistir(m.id);
-    }
-  });
-  div.addEventListener("touchstart", () => {
-    if (cokluSecimModu) return;
-    basiliTutZamanlayici = setTimeout(() => mesajSecimVeEmojiAc(m, div), 650);
-  }, { passive: true });
-  div.addEventListener("touchend", () => clearTimeout(basiliTutZamanlayici));
-  div.addEventListener("touchmove", () => clearTimeout(basiliTutZamanlayici));
-  div.addEventListener("contextmenu", (e) => {
-    e.preventDefault();
-    if (cokluSecimModu) {
-      cokluMesajSecimDegistir(m.id);
-    } else {
-      mesajSecimVeEmojiAc(m, div);
-    }
-  });
+    const tepkiKutu = document.createElement("div");
+    tepkiKutu.id = `tepki-${m.id}`;
+    tepkiKutu.className = "tepki-rozet-kutu";
 
-  sarmal.appendChild(div);
-  sarmal.appendChild(tepkiKutu);
-  satir.appendChild(cb);
-  satir.appendChild(sarmal);
-  kutu.appendChild(satir);
+    const emojiTetikBtn = document.createElement("button");
+    emojiTetikBtn.type = "button";
+    emojiTetikBtn.textContent = "😊";
+    emojiTetikBtn.title = "Emoji tepkisi ekle";
+    emojiTetikBtn.style.cssText = "width:auto; min-width:unset; margin:0; padding:1px 6px; font-size:13px; line-height:1.3; background:rgba(255,255,255,0.88); color:#54656f; border:1px solid #d9e1e6; border-radius:12px; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,0.06);";
+    emojiTetikBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const guncelM = mesajHafizaMap[m.id] || m;
+        seciliMesajObj = guncelM;
+        const bar = document.getElementById("emoji-tepki-bar");
+        if (!bar) return;
+        bar.classList.remove("gizli");
+        const rect = div.getBoundingClientRect();
+        const barYukseklik = 48;
+        let hedefTop = (rect.top > 115) ? (rect.top - barYukseklik - 8) : (rect.bottom + 8);
+        if (hedefTop + barYukseklik > window.innerHeight - 70) {
+            hedefTop = Math.max(62, rect.top - barYukseklik - 8);
+        }
+        bar.style.top = `${hedefTop}px`;
+        if (guncelM.kadi === aktifKul.kadi) {
+            bar.style.right = "14px";
+            bar.style.left = "auto";
+        } else {
+            bar.style.left = "14px";
+            bar.style.right = "auto";
+        }
+    });
+
+    altTepkiSatir.appendChild(tepkiKutu);
+    altTepkiSatir.appendChild(emojiTetikBtn);
+
+    div.addEventListener("click", (e) => {
+        if (cokluSecimModu) {
+            e.preventDefault();
+            e.stopPropagation();
+            cokluMesajSecimDegistir(m.id);
+        }
+    });
+    div.addEventListener("touchstart", () => {
+        if (cokluSecimModu) return;
+        basiliTutZamanlayici = setTimeout(() => mesajSecimVeEmojiAc(m, div), 650);
+    }, { passive: true });
+    div.addEventListener("touchend", () => clearTimeout(basiliTutZamanlayici));
+    div.addEventListener("touchmove", () => clearTimeout(basiliTutZamanlayici));
+    div.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        if (cokluSecimModu) {
+            cokluMesajSecimDegistir(m.id);
+        } else {
+            mesajSecimVeEmojiAc(m, div);
+        }
+    });
+
+    sarmal.appendChild(div);
+    sarmal.appendChild(altTepkiSatir);
+    satir.appendChild(cb);
+    satir.appendChild(sarmal);
+    kutu.appendChild(satir);
+
   tepkiRozetGuncelle(m.id, m.tepkiler || []);
   kutu.scrollTop = kutu.scrollHeight;
 }
