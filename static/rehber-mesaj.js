@@ -998,24 +998,57 @@ async function medyaAciklamaIleGonder(inputId) {
         return String(aktifOda) === String(hedefOda);
     }
 
-    // 3. Madde: Bildirime tiklanip uygulama acildiginda/odaklandiginda bildirim sesini durdur
+    function _sunucuyaAktifOdaBildir(zorlaOda) {
+        if (typeof aktifKul === "undefined" || !aktifKul || !aktifKul.kadi) return;
+        const oda = (zorlaOda !== undefined)
+            ? zorlaOda
+            : (_acikOdaGorunurMu() ? String(aktifOda) : "");
+        fetch("/api/aktif_oda_bildir", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ kadi: aktifKul.kadi, oda_kodu: oda })
+        }).catch(() => {});
+    }
+
+    // Odaya girildiginde ve odadan cikildiginda sunucuya aninda bildir
+    if (typeof window.odayaGir === "function") {
+        const _orjOdayaGir = window.odayaGir;
+        window.odayaGir = async function(kod) {
+            _sunucuyaAktifOdaBildir(String(kod || ""));
+            if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+            return _orjOdayaGir.apply(this, arguments);
+        };
+    }
+    if (typeof window.listeyeDon === "function") {
+        const _orjListeyeDon = window.listeyeDon;
+        window.listeyeDon = function() {
+            _sunucuyaAktifOdaBildir("");
+            return _orjListeyeDon.apply(this, arguments);
+        };
+    }
+
+    // Bildirime tiklanip uygulama acildiginda/odaklandiginda sesi durdur ve aktif odayi guncelle
     window.addEventListener("focus", () => {
         if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+        _sunucuyaAktifOdaBildir();
     });
     document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "visible" && typeof bildirimSesiDurdur === "function") {
-            bildirimSesiDurdur();
+        if (document.visibilityState === "visible") {
+            if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
+            _sunucuyaAktifOdaBildir();
+        } else {
+            _sunucuyaAktifOdaBildir("");
         }
     });
     if ("serviceWorker" in navigator) {
         navigator.serviceWorker.addEventListener("message", (ev) => {
-            if (ev && ev.data && ev.data.tip === "BILDIRIM_TIKLANDI") {
+            if (ev && ev.data && (ev.data.tip === "BILDIRIM_TIKLANDI" || ev.data.tip === "bildirim_tiklandi")) {
                 if (typeof bildirimSesiDurdur === "function") bildirimSesiDurdur();
             }
         });
     }
 
-    // 4. Madde: Kendi mesaj gonderimimizi takip et (kendi mesajimizda bildirim sesi calmasin)
+    // Kendi mesaj gonderimimizi takip et (kendi mesajimizda asla ses calmasin)
     document.addEventListener("click", (e) => {
         if (e.target.closest("#ikon-sag-gonder") || e.target.closest("#btn-gonder")) {
             _sonBenimGonderimTs = Date.now();
@@ -1027,7 +1060,7 @@ async function medyaAciklamaIleGonder(inputId) {
         }
     }, true);
 
-    // 1. Madde: Tarayici Notification ve ServiceWorker showNotification acik odada engelle
+    // Tarayici Notification ve ServiceWorker showNotification acik odada engelle
     if (typeof window.Notification === "function") {
         const OrjNotification = window.Notification;
         const SarmalNotification = function(baslik, secenekler) {
@@ -1073,10 +1106,10 @@ async function medyaAciklamaIleGonder(inputId) {
             if (imza && imza !== eskiImza) {
                 _sonBilinenSonMesajMap.set(o.oda_kodu, imza);
                 const gonderen = (o.son_gonderen || "").toLowerCase();
-                const benimGonderimimMi = (benim && gonderen === benim) || (Date.now() - _sonBenimGonderimTs < 4000);
-                // 2. Madde: Acik olan sohbet odasina mesaj sessiz dussun; sadece baska odadaysa ses calsin
-                const buOdaSuAnAcik = _acikOdaGorunurMu(o.oda_kodu);
-                if (_ilkYuklemeTamam && o.son_mesaj && !benimGonderimimMi && !buOdaSuAnAcik) {
+                const benimGonderimimMi = (benim && gonderen === benim) || (Date.now() - _sonBenimGonderimTs < 5000);
+                // Odaya girdikten sonra ve oda acik oldugu surece ASLA ses calmasin
+                const herhangiBirOdaAcik = _acikOdaGorunurMu();
+                if (_ilkYuklemeTamam && o.son_mesaj && !benimGonderimimMi && !herhangiBirOdaAcik) {
                     yeniGelenVar = true;
                     sonGonderen = gonderen;
                 }
@@ -1097,10 +1130,10 @@ async function medyaAciklamaIleGonder(inputId) {
                 _sonBenimGonderimTs = Date.now();
             }
             _orjMesajCiz.apply(this, arguments);
+            // Odaya girdikten sonra ve oda acik oldugu surece ASLA bildirim sesi calmasin
             if (!oncekiEl && m && m.kadi && typeof aktifKul !== "undefined" && aktifKul && m.kadi !== aktifKul.kadi) {
                 const fark = m.olusturma_ts ? (Date.now() - Number(m.olusturma_ts)) : 0;
-                const buOdaSuAnAcik = _acikOdaGorunurMu(m.oda_kodu || (typeof aktifOda !== "undefined" ? aktifOda : ""));
-                if ((!m.olusturma_ts || fark < 15000) && !buOdaSuAnAcik) {
+                if ((!m.olusturma_ts || fark < 15000) && !_acikOdaGorunurMu()) {
                     if (typeof window.seciliBildirimSesiCal === "function") {
                         window.seciliBildirimSesiCal(m.kadi);
                     }
@@ -1109,13 +1142,13 @@ async function medyaAciklamaIleGonder(inputId) {
         };
     }
 
-    // Service Worker'a su an hangi odanin acik oldugunu bildir
     setInterval(() => {
+        _sunucuyaAktifOdaBildir();
         if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
             const suAnAcikOda = _acikOdaGorunurMu() ? String(aktifOda) : "";
             navigator.serviceWorker.controller.postMessage({ tip: "AKTIF_ODA_DURUM", oda: suAnAcikOda });
         }
-    }, 1000);
+    }, 2000);
 
     setInterval(_yeniMesajSesKontrol, 1500);
 })();
