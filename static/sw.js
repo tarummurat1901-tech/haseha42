@@ -36,17 +36,32 @@ self.addEventListener("push", (event) => {
       }).catch(() => {})
     : Promise.resolve();
 
-  const bildirimGoster = self.registration.showNotification(veri.baslik, {
-    body: veri.metin,
-    icon: "/static/ikon.png",
-    badge: "/static/ikon.png",
-    silent: false,
-    renotify: true,
-    tag: "haseha-yeni-mesaj-" + Date.now(),
-    data: { oda_kodu: veri.oda_kodu, oda_adi: veri.oda_adi }
-  });
+  const bildirimGoster = (async () => {
+    const pencereler = await clients.matchAll({ type: "window", includeUncontrolled: true });
+    const acikPencereVar = pencereler.some(p => p.visibilityState === "visible" || p.focused);
+    const aktifOdaEslesiyor = _swAktifOda && veri.oda_kodu && String(_swAktifOda) === String(veri.oda_kodu);
+    if (acikPencereVar && aktifOdaEslesiyor) {
+      return;
+    }
+    return self.registration.showNotification(veri.baslik, {
+      body: veri.metin,
+      icon: "/static/ikon.png",
+      badge: "/static/ikon.png",
+      silent: false,
+      renotify: true,
+      tag: "haseha-yeni-mesaj-" + Date.now(),
+      data: { oda_kodu: veri.oda_kodu, oda_adi: veri.oda_adi }
+    });
+  })();
 
   event.waitUntil(Promise.all([teslimBildir, bildirimGoster]));
+});
+
+let _swAktifOda = "";
+self.addEventListener("message", (event) => {
+  if (event && event.data && event.data.tip === "AKTIF_ODA_DURUM") {
+    _swAktifOda = event.data.oda || "";
+  }
 });
 
 self.addEventListener("install", (event) => {
