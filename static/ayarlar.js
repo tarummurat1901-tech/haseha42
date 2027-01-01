@@ -295,12 +295,26 @@ function iletisimBilgileriPencereAc() {
   iletisimListesiCiz("");
 }
 
+function gizliSohbetKisileriGetir() {
+    const anahtar = "haseha_gizli_sohbetler_" + (aktifKul?.kadi || "");
+    try { return new Set(JSON.parse(localStorage.getItem(anahtar) || "[]")); } catch (e) { return new Set(); }
+}
+
+function gizliSohbetKisiEkle(hedefKadi) {
+    const anahtar = "haseha_gizli_sohbetler_" + (aktifKul?.kadi || "");
+    const set = gizliSohbetKisileriGetir();
+    set.add(hedefKadi);
+    localStorage.setItem(anahtar, JSON.stringify(Array.from(set)));
+}
+
 function iletisimListesiCiz(q) {
-  const kutu = document.getElementById("iletisim-kisi-liste");
-  if (!kutu) return;
-  const ara = (q || "").toLowerCase().trim();
+    const kutu = document.getElementById("iletisim-kisi-liste");
+    if (!kutu) return;
+    const ara = (q || "").toLowerCase().trim();
+    const gizliler = gizliSohbetKisileriGetir();
     const liste = ((typeof tumVeri !== "undefined" && tumVeri.kisiler) || []).filter(k =>
-        (k.gorunen_ad || k.ad || "").toLowerCase().includes(ara) || (k.telefon || "").includes(ara) || (k.kadi || "").toLowerCase().includes(ara)
+        !gizliler.has(k.kadi) &&
+        ((k.gorunen_ad || k.ad || "").toLowerCase().includes(ara) || (k.telefon || "").includes(ara) || (k.kadi || "").toLowerCase().includes(ara))
     );
     kutu.innerHTML = liste.length ? liste.map(k => {
         const gAd = (k.gorunen_ad || k.ad || k.kadi).replace(/'/g, "\\'");
@@ -327,13 +341,16 @@ async function iletisimSohbetSil(odaKodu, hedefKadi, kisiAd) {
             body: JSON.stringify({ oda_kodu: odaKodu, benim_kadi: aktifKul?.kadi || "" })
         });
         const d = await res.json();
-        alert(d.mesaj || (d.ok ? "Sohbet silindi." : "Sohbet silinemedi."));
         if (d.ok) {
+            gizliSohbetKisiEkle(hedefKadi);
             if (typeof tumVeri !== "undefined" && Array.isArray(tumVeri.kisiler)) {
                 tumVeri.kisiler = tumVeri.kisiler.filter(k => k.kadi !== hedefKadi);
             }
             if (typeof anaEkraniAc === "function") await anaEkraniAc(true);
             iletisimListesiCiz(document.getElementById("iletisim-ara-inp")?.value || "");
+            alert(d.mesaj || "Sohbet bağlantısı ve geçmişi silindi.");
+        } else {
+            alert(d.mesaj || "Sohbet silinemedi.");
         }
     } catch (e) {
         alert("Sunucu bağlantı hatası oluştu.");
