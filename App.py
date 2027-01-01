@@ -203,7 +203,7 @@ def veriler():
         tr_zaman = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
         c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
         conn.commit()
-       c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
     tum_kul = c.fetchall()
     ad_map = {r[0]: r[1] + (f" ({r[2]})" if r[2] else "") for r in tum_kul}
     kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or "", "son_gorulme": r[4] or ""} for r in tum_kul]
