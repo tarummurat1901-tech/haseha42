@@ -222,10 +222,10 @@ def veriler():
         karsi_kadi = parcalar[0] if parcalar else ""
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
-
+    
     for o in odalar:
         c.execute("""
-            SELECT kadi, icerik, dosya_adi, tarih, COALESCE(durum, 'iletildi')
+            SELECT kadi, icerik, dosya_adi, tarih
             FROM mesajlar
             WHERE oda_kodu=%s
               AND id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
@@ -236,7 +236,7 @@ def veriler():
             o["son_gonderen"] = sm[0] or ""
             o["son_mesaj"] = (sm[1] or (f"📎 {sm[2]}" if sm[2] else "")).strip()
             o["son_tarih"] = sm[3] or ""
-            o["son_durum"] = sm[4] or "iletildi"
+            o["son_durum"] = "iletildi"
         else:
             o["son_gonderen"] = ""
             o["son_mesaj"] = ""
