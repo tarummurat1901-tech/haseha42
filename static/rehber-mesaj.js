@@ -862,7 +862,109 @@ async function medyaAciklamaIleGonder(inputId) {
   inp.value = "";
   if (!d.ok) return alert(d.mesaj);
   const etiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
-  if (ws && ws.readyState === WebSocket.OPEN) {
-    ws.send(JSON.stringify({ tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: aciklama, dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu }));
-  }
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ tip: "mesaj", oda_kodu: aktifOda, kadi: aktifKul.kadi, etiket: etiket, icerik: aciklama, dosya_adi: d.dosya_adi, dosya_yolu: d.dosya_yolu }));
+    }
 }
+
+(function anaSayfaModernListeBaslat() {
+    function _tarihKisaFormat(hamTarih) {
+        if (!hamTarih) return "";
+        const parca = String(hamTarih).trim().split(/\s+/);
+        if (parca.length < 2) return hamTarih;
+        const gunAyYil = parca[0];
+        const saat = parca[1].slice(0, 5);
+        const simdi = new Date();
+        const bugunStr = String(simdi.getDate()).padStart(2, "0") + "." + String(simdi.getMonth() + 1).padStart(2, "0") + "." + String(simdi.getFullYear());
+        const dun = new Date(simdi.getTime() - 86400000);
+        const dunStr = String(dun.getDate()).padStart(2, "0") + "." + String(dun.getMonth() + 1).padStart(2, "0") + "." + String(dun.getFullYear());
+        if (gunAyYil === bugunStr) return saat;
+        if (gunAyYil === dunStr) return "Dün";
+        const gParca = gunAyYil.split(".");
+        return gParca.length === 3 ? `${gParca[0]}.${gParca[1]}.${gParca[2].slice(-2)}` : gunAyYil;
+    }
+
+    function _tikHtmlGetir(odaObj) {
+        if (!odaObj || !odaObj.son_mesaj || !aktifKul) return "";
+        if ((odaObj.son_gonderen || "").toLowerCase() !== (aktifKul.kadi || "").toLowerCase()) return "";
+        const durum = (odaObj.son_durum || "").toLowerCase();
+        if (durum === "okundu") return `<span style="color:#00a8fc; font-weight:bold; margin-right:4px; font-size:13px;">✓✓</span>`;
+        if (durum === "iletildi") return `<span style="color:#8696a0; font-weight:bold; margin-right:4px; font-size:13px;">✓✓</span>`;
+        return `<span style="color:#8696a0; font-weight:bold; margin-right:4px; font-size:13px;">✓</span>`;
+    }
+
+    function _kisiFotoBul(karsiKadi, baslikAd) {
+        const rehberKayit = (typeof rehberKisileri !== "undefined" && Array.isArray(rehberKisileri))
+            ? rehberKisileri.find(r => (r.kadi && r.kadi === karsiKadi) || (r.rehber_ad && r.rehber_ad === baslikAd))
+            : null;
+        const kisiKayit = (typeof tumVeri !== "undefined" && tumVeri && Array.isArray(tumVeri.kisiler))
+            ? tumVeri.kisiler.find(k => k.kadi === karsiKadi)
+            : null;
+        return (rehberKayit && (rehberKayit.foto || rehberKayit.profil_foto || rehberKayit.avatar))
+            || (kisiKayit && (kisiKayit.foto || kisiKayit.profil_foto || kisiKayit.avatar))
+            || localStorage.getItem("haseha_foto_" + karsiKadi)
+            || "";
+    }
+
+    function anaListeGorunumGuncelle() {
+        const alan = document.getElementById("liste-alani");
+        if (!alan || typeof tumVeri === "undefined" || !tumVeri) return;
+        const gizliSet = (typeof gizliSohbetKisileriGetir === "function") ? gizliSohbetKisileriGetir() : new Set();
+        const odaMap = new Map((tumVeri.odalar || []).map(o => [o.oda_kodu, o]));
+
+        alan.querySelectorAll(".oge").forEach(satir => {
+            if (satir.dataset.modernHazir === "1") return;
+            const oc = satir.getAttribute("onclick") || "";
+            const m = oc.match(/odayaGir\(\s*'([^']+)'\s*,\s*'([^']*)'/);
+            if (!m) return;
+            const odaKodu = m[1];
+            const hamAd = m[2];
+            const benim = (aktifKul && aktifKul.kadi) ? aktifKul.kadi.toLowerCase() : "";
+            const karsiKadi = odaKodu.startsWith("ozel_")
+                ? (odaKodu.replace("ozel_", "").split("_").find(p => p.toLowerCase() !== benim) || "")
+                : "";
+
+            if (karsiKadi && gizliSet.has(karsiKadi)) {
+                satir.style.display = "none";
+                return;
+            }
+
+            const odaBilgi = odaMap.get(odaKodu) || {};
+            const temizAd = (typeof rehberIsmiGetir === "function" ? rehberIsmiGetir(odaKodu, hamAd) : hamAd).replace(/^👤\s*/, "").trim();
+            const fotoUrl = karsiKadi ? _kisiFotoBul(karsiKadi, temizAd) : "";
+            const basHarf = (temizAd || "?").charAt(0).toUpperCase();
+            const avatarHtml = fotoUrl
+                ? `<img src="${fotoUrl}" alt="${temizAd}" style="width:46px; height:46px; border-radius:50%; object-fit:cover; flex-shrink:0; border:1px solid #e0e6ea;">`
+                : `<div style="width:46px; height:46px; border-radius:50%; background:${odaKodu.startsWith("ozel_") ? "#d9f2fa" : "#e2f7cb"}; color:${odaKodu.startsWith("ozel_") ? "#0088cc" : "#075e54"}; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px; flex-shrink:0;">${odaKodu.startsWith("ozel_") ? basHarf : "👥"}</div>`;
+
+            const tikHtml = _tikHtmlGetir(odaBilgi);
+            const alintiMetin = odaBilgi.son_mesaj
+                ? odaBilgi.son_mesaj.replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                : `<span style="font-style:italic; color:#9aa6ae;">Henüz mesaj yok</span>`;
+            const tarihKisa = _tarihKisaFormat(odaBilgi.son_tarih);
+
+            satir.dataset.modernHazir = "1";
+            satir.style.cssText = "display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid #f0f2f5; background:#fff; cursor:pointer;";
+            satir.innerHTML = `
+                ${avatarHtml}
+                <div style="flex:1; min-width:0;">
+                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:3px;">
+                        <span style="font-weight:600; font-size:15px; color:#111b21; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${temizAd}</span>
+                        <span style="font-size:12px; color:#667781; flex-shrink:0;">${tarihKisa}</span>
+                    </div>
+                    <div style="font-size:13px; color:#667781; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center;">
+                        ${tikHtml}<span style="overflow:hidden; text-overflow:ellipsis;">${alintiMetin}</span>
+                    </div>
+                </div>
+            `;
+        });
+    }
+
+    const gozlemci = new MutationObserver(() => anaListeGorunumGuncelle());
+    window.addEventListener("DOMContentLoaded", () => {
+        const alan = document.getElementById("liste-alani");
+        if (alan) gozlemci.observe(alan, { childList: true });
+        setTimeout(anaListeGorunumGuncelle, 400);
+    });
+    setInterval(anaListeGorunumGuncelle, 1200);
+})();
