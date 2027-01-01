@@ -272,7 +272,7 @@ async function epostaAt(veriStr) {
   alert(d.mesaj);
 }
 
-function odaModalAc() { document.getElementById("modal-oda").classList.remove("gizli"); }
+window.odaModalAc = function() { document.getElementById("modal-oda").classList.remove("gizli"); };
 async function odaOlustur() {
   const res = await fetch("/api/oda_olustur", {
     method: "POST", headers: {"Content-Type": "application/json"},
