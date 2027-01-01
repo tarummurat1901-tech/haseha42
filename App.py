@@ -195,15 +195,18 @@ def veriler():
     kadi = request.args.get("kadi", "").strip().lower()
     if "aktif_kullanici_zaman" not in globals():
         globals()["aktif_kullanici_zaman"] = {}
+    conn = db_baglan()
+    c = conn.cursor()
+    c.execute("ALTER TABLE kullanicilar ADD COLUMN IF NOT EXISTS son_gorulme TEXT DEFAULT ''")
     if kadi:
         globals()["aktif_kullanici_zaman"][kadi] = datetime.now().timestamp()
-    conn = db_baglan()
-
-    c = conn.cursor()
-    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
+        tr_zaman = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
+        c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
+        conn.commit()
+    c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
     tum_kul = c.fetchall()
     ad_map = {r[0]: (r[1] + (f" ({r[2]})" if r[2] else "")) for r in tum_kul}
-    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or ""} for r in tum_kul]
+    kisiler = [{"kadi": r[0], "gorunen_ad": r[1], "unvan": r[2] or "", "telefon": r[3] or "", "son_gorulme": r[4] or ""} for r in tum_kul]
 
     c.execute("SELECT oda_kodu, oda_adi, tur, CASE WHEN gizli_sifre != '' THEN 1 ELSE 0 END FROM odalar WHERE tur != 'ozel' ORDER BY id ASC")
     odalar = [{"oda_kodu": r[0], "oda_adi": r[1], "tur": r[2], "kilitli": bool(r[3])} for r in c.fetchall()]
