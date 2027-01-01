@@ -414,6 +414,20 @@ if (document.readyState === "loading") {
 } else {
   _arayuzDuzelt();
 }
+
+setInterval(() => {
+  if (typeof aktifOda === "undefined" || !String(aktifOda).startsWith("ozel_") || typeof tumVeri === "undefined" || !tumVeri || typeof aktifKul === "undefined" || !aktifKul) return;
+  const benim = String(aktifKul.kadi || "").toLowerCase();
+  const karsi = String(aktifOda).replace("ozel_", "").split("_").find(x => x.toLowerCase() !== benim);
+  const kisi = (tumVeri.kisiler || []).find(k => String(k.kadi || "").toLowerCase() === String(karsi || "").toLowerCase());
+  if (!kisi || !kisi.son_gorulme) return;
+  document.querySelectorAll("div, span, marquee, p, small").forEach(el => {
+    if (el.children.length === 0 && el.textContent && el.textContent.includes("bilinmiyor")) {
+      el.textContent = el.textContent.replace(/bilinmiyor/gi, kisi.son_gorulme);
+    }
+  });
+}, 500);
+
 document.addEventListener("click", (e) => {
   const tiklanan = e.target.closest("button, .ayar-satir, div[onclick]");
   if (!tiklanan) return;
