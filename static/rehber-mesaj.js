@@ -324,19 +324,81 @@ async function numaraSorgula(hamTel) {
   }
 }
 
-function smsDavetGonder(son10) {
-  const temiz = (son10 || "").replace(/\D/g, "").slice(-10);
-  const smsTel = "0" + temiz;
-  const webAdres = location.origin;
-  const hamMetin = "Merhaba, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Uygulamayi buradan acip yukleyebilirsin: " + webAdres;
-  const ayrac = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
-  const link = document.createElement("a");
-  link.href = "sms:" + smsTel + ayrac + "body=" + encodeURIComponent(hamMetin);
-  link.style.display = "none";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
+function davetSecenekPencereAc(son10, kisiAd) {
+    const eski = document.getElementById("davet-secenek-modal");
+    if (eski) eski.remove();
+    const ad = kisiAd || ("0" + (son10 || "").replace(/\D/g, "").slice(-10));
+    const temiz10 = (son10 || "").replace(/\D/g, "").slice(-10);
+
+    const modal = document.createElement("div");
+    modal.id = "davet-secenek-modal";
+    modal.style.cssText = "position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:99999; display:flex; align-items:center; justify-content:center; padding:16px;";
+    modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+
+    modal.innerHTML = `
+        <div style="background:#fff; width:100%; max-width:360px; border-radius:16px; padding:18px; box-shadow:0 10px 30px rgba(0,0,0,0.25); font-family:inherit;">
+            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
+                <b style="font-size:16px; color:#075e54;">📩 ${ad} Davet Et</b>
+                <button type="button" onclick="document.getElementById('davet-secenek-modal').remove()" style="width:auto; margin:0; padding:4px 10px; background:#f0f2f5; color:#333; border:none; border-radius:8px; font-weight:bold; cursor:pointer;">✕</button>
+            </div>
+            <p style="font-size:13px; color:#54656f; margin:0 0 14px 0;">Karşı tarafın telefon veya SMS engellerine takılmadan kurulum yapabilmesi için gönderim yöntemini seçin:</p>
+            <div style="display:flex; flex-direction:column; gap:10px;">
+                <button type="button" onclick="apkSmsDavetGonder('${temiz10}'); document.getElementById('davet-secenek-modal').remove();" style="width:100%; margin:0; padding:12px; background:#00a884; color:#fff; border:none; border-radius:10px; font-size:14px; font-weight:bold; cursor:pointer; text-align:left; display:flex; align-items:center; gap:10px;">
+                    <span style="font-size:20px;">📦</span>
+                    <div>
+                        <div>APK Dosyasını Gönder (SMS Gönder)</div>
+                        <div style="font-size:11px; font-weight:normal; opacity:0.9;">Operatör engeline takılmayan kurulum adresi</div>
+                    </div>
+                </button>
+                <button type="button" onclick="webLinkDavetGonder('${temiz10}', '${ad.replace(/'/g, "\\'")}'); document.getElementById('davet-secenek-modal').remove();" style="width:100%; margin:0; padding:12px; background:#0288d1; color:#fff; border:none; border-radius:10px; font-size:14px; font-weight:bold; cursor:pointer; text-align:left; display:flex; align-items:center; gap:10px;">
+                    <span style="font-size:20px;">🌐</span>
+                    <div>
+                        <div>Web'den İndirmek İçin (Link Bağlantısı)</div>
+                        <div style="font-size:11px; font-weight:normal; opacity:0.9;">WhatsApp / Paylaş menüsü ile indirme bağlantısı</div>
+                    </div>
+                </button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
 }
+
+function apkSmsDavetGonder(son10) {
+    const temiz = (son10 || "").replace(/\D/g, "").slice(-10);
+    const smsTel = "0" + temiz;
+    // Operator SMS link engelini asmak icin protokolsüz (/kur) kurulum adresi
+    const alanAdi = location.host + "/kur";
+    const hamMetin = `Merhaba, seninle HaSeHa Mesaj uzerinden haberlesmek istiyorum. Kurulum paketini indirmek icin tarayicinin adres cubuguna su adresi yazip acabilirsin: ${alanAdi}`;
+    const ayrac = /iPhone|iPad|iPod/i.test(navigator.userAgent) ? "&" : "?";
+    const link = document.createElement("a");
+    link.href = "sms:" + smsTel + ayrac + "body=" + encodeURIComponent(hamMetin);
+    link.style.display = "none";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+async function webLinkDavetGonder(son10, kisiAd) {
+    const kurUrl = location.origin + "/kur";
+    const paylasMetin = `Merhaba ${kisiAd || ""}, HaSeHa Mesaj uygulamasini indirmek ve hemen kullanmak icin baglanti:`;
+    if (navigator.share) {
+        try {
+            await navigator.share({ title: "HaSeHa Mesaj Kurulum", text: paylasMetin, url: kurUrl });
+            return;
+        } catch (e) {}
+    }
+    try {
+        await navigator.clipboard.writeText(`${paylasMetin} ${kurUrl}`);
+        alert("Kurulum bağlantısı panoya kopyalandı! İstediğiniz sohbet uygulamasından yapıştırıp gönderebilirsiniz.");
+    } catch (e) {
+        prompt("Bağlantıyı kopyalayıp gönderin:", `${paylasMetin} ${kurUrl}`);
+    }
+}
+
+function smsDavetGonder(son10) {
+    davetSecenekPencereAc(son10, "");
+}
+
 const mesajHafizaMap = {};
 
 function okunduBildir(kod) {
