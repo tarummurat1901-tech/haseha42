@@ -165,11 +165,14 @@ function bildirimAyarPencereAc() {
     ["sessiz", "🔇 Sessiz"]
   ];
   const ozelAd = ayar.ozelSesAd ? ` (${ayar.ozelSesAd})` : "";
+    const izinDurum = ("Notification" in window) ? Notification.permission : "unsupported";
+  const izinYazi = izinDurum === "granted" ? "✅ Bildirim İzni Açık" : (izinDurum === "denied" ? "🚫 Bildirim Engelli (Ayarlardan Açın)" : "📲 Cihaz Bildirimlerini Aktifleştir (iPhone/Android)");
   icerik.innerHTML = `<div style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-    <button onclick="bildirimSesiDurdur(); ayarAltEkranAc('ana');" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">← Geri</button>
-    <b>🔔 Bildirim Sesi</b></div>` +
+    <button onclick="bildirimSesiDurdur(); ayarAltEkranAc('ana');" style="width:auto; padding:6px 12px; margin:0; background:#eee; color:#111;">‹ Geri</button>
+    <b>🔔 Bildirim Ayarı</b></div>
+    <div class="ayar-satir" style="background:#f0fdf4;border-radius:8px;margin-bottom:8px;" onclick="if('Notification' in window){Notification.requestPermission().then(()=>{if(typeof pushAboneOl==='function')pushAboneOl();bildirimAyarPencereAc();});}"><span><b>${izinYazi}</b></span><span>›</span></div>` +
     sesler.map(([kod, ad]) => `<div class="ayar-satir" onclick="bildirimSesiSec('${kod}')"><span>${ad}</span><span>${(ayar.bildirimSesi || "varsayilan") === kod ? "✓" : ""}</span></div>`).join("") +
-    `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : "›"}</span></div>`;
+    `<div class="ayar-satir" onclick="ozelBildirimSesiYukle()"><span>📁 <b>Cihazdan Ses Seç</b>${ozelAd}</span><span>${ayar.bildirimSesi === "ozel" ? "✓" : ""}</span></div>`;
 }
 
 function dijitalMelodiCal(kod) {
