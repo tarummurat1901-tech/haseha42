@@ -388,12 +388,13 @@ document.addEventListener("click", (e) => {
   }
 }, true);
 (function() {
-  const acHedefOda = (odaKodu, odaAdi) => {
+    const acHedefOda = (odaKodu, odaAdi) => {
     if (!odaKodu) return;
     let deneme = 0;
     const tmr = setInterval(() => {
       deneme++;
-      if (typeof aktifKul !== "undefined" && aktifKul && typeof odayaGir === "function" && typeof tumVeri !== "undefined" && tumVeri) {
+      const anaEkranAcik = !document.getElementById("giris-ekrani") || document.getElementById("giris-ekrani").classList.contains("gizli");
+      if (anaEkranAcik && typeof aktifKul !== "undefined" && aktifKul && typeof odayaGir === "function" && typeof tumVeri !== "undefined" && tumVeri) {
         clearInterval(tmr);
         let ad = odaAdi || "Sohbet";
         if (String(odaKodu).startsWith("ozel_")) {
@@ -402,16 +403,30 @@ document.addEventListener("click", (e) => {
           const kisi = (tumVeri.kisiler || []).find(k => String(k.kadi || "").toLowerCase() === String(karsi || "").toLowerCase());
           if (kisi) ad = kisi.ad || kisi.gorunen_ad || kisi.kadi;
         }
-        odayaGir(odaKodu, ad);
+        setTimeout(() => odayaGir(odaKodu, ad), 350);
         history.replaceState({}, "", "/");
-      } else if (deneme > 40) {
+      } else if (deneme > 100) {
         clearInterval(tmr);
       }
     }, 300);
   };
 
   const p = new URLSearchParams(window.location.search);
-  if (p.get("oda")) acHedefOda(p.get("oda"), p.get("ad"));
+  const h = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+  const hedefOda = p.get("oda") || h.get("oda");
+  const hedefAd = p.get("ad") || h.get("ad");
+  if (hedefOda) {
+    acHedefOda(hedefOda, hedefAd);
+  } else if ("caches" in window) {
+    caches.open("haseha-hedef").then(async (c) => {
+      const res = await c.match("/hedef-oda");
+      if (res) {
+        const d = await res.json();
+        await c.delete("/hedef-oda");
+        if (d && d.oda_kodu && (Date.now() - (d.t || 0)) < 60000) acHedefOda(d.oda_kodu, d.oda_adi);
+      }
+    }).catch(() => {});
+  }
 
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.addEventListener("message", (e) => {
@@ -419,7 +434,7 @@ document.addEventListener("click", (e) => {
         acHedefOda(e.data.oda_kodu, e.data.oda_adi);
       }
     });
-}
+  }
 
 const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isStandalone = window.navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
