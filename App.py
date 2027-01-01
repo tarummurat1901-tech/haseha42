@@ -223,7 +223,28 @@ def veriler():
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
 
+    for o in odalar:
+        c.execute("""
+            SELECT kadi, icerik, dosya_adi, tarih, COALESCE(durum, 'iletildi')
+            FROM mesajlar
+            WHERE oda_kodu=%s
+              AND id NOT IN (SELECT mesaj_id FROM gizli_mesajlar WHERE kadi=%s)
+            ORDER BY id DESC LIMIT 1
+        """, (o["oda_kodu"], kadi))
+        sm = c.fetchone()
+        if sm:
+            o["son_gonderen"] = sm[0] or ""
+            o["son_mesaj"] = (sm[1] or (f"📎 {sm[2]}" if sm[2] else "")).strip()
+            o["son_tarih"] = sm[3] or ""
+            o["son_durum"] = sm[4] or "iletildi"
+        else:
+            o["son_gonderen"] = ""
+            o["son_mesaj"] = ""
+            o["son_tarih"] = ""
+            o["son_durum"] = ""
+
     conn.close()
+
     simdi_ts = datetime.now().timestamp()
     aktif_map = globals().get("aktif_kullanici_zaman", {})
     aktif_listesi = [u for u, ts in list(aktif_map.items()) if simdi_ts - ts < 6]
