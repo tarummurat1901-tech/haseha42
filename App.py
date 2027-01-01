@@ -673,6 +673,16 @@ def push_abone_ol():
         conn.close()
     return jsonify({"ok": True})
 
+_son_bildirimler = {}
+
+@app.route("/api/son_bildirim_oda")
+def api_son_bildirim_oda():
+    kadi = request.args.get("kadi", "").strip().lower()
+    kayit = _son_bildirimler.pop(kadi, None)
+    if kayit and (datetime.now().timestamp() - kayit["ts"]) < 90:
+        return jsonify({"oda_kodu": kayit["oda"], "oda_adi": kayit["etiket"]})
+    return jsonify({"oda_kodu": ""})
+
 def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
     conn = db_baglan()
     c = conn.cursor()
@@ -680,6 +690,8 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
     anahtarlar = dict(c.fetchall())
     if oda.startswith("ozel_"):
         parcalar = [p for p in oda.replace("ozel_", "", 1).split("_") if p != gonderen_kadi]
+        for p in parcalar:
+            _son_bildirimler[p.lower()] = {"oda": oda, "etiket": etiket, "ts": datetime.now().timestamp()}
         c.execute("SELECT kadi, abonelik_json FROM push_abonelikler WHERE kadi = ANY(%s)", (parcalar,))
         aboneler = c.fetchall()
         c.execute("SELECT kadi, token FROM fcm_tokenlar WHERE LOWER(kadi) = ANY(%s)", ([k.lower() for k in parcalar],))
@@ -689,7 +701,10 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
         aboneler = c.fetchall()
         c.execute("SELECT kadi, token FROM fcm_tokenlar WHERE LOWER(kadi) != %s", (gonderen_kadi.lower(),))
         fcm_kayitlar = c.fetchall()
+        for k, _ in list(aboneler) + list(fcm_kayitlar):
+            _son_bildirimler[str(k).lower()] = {"oda": oda, "etiket": etiket, "ts": datetime.now().timestamp()}
     conn.close()
+
     for kadi_alici, ab_json in aboneler:
         try:
             veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket, "alici_kadi": kadi_alici})
