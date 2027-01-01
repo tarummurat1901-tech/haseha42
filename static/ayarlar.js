@@ -258,8 +258,39 @@ function bildirimSesiSec(kod) {
   if (dosyaMap[kod]) {
     window._aktifSesObj = new Audio(dosyaMap[kod]);
     window._aktifSesObj.play().catch(() => {});
+  } else if (kod !== "sessiz") {
+    dijitalMelodiCal(kod);
   }
 }
+
+window.seciliBildirimSesiCal = function(gonderenKadi) {
+  try {
+    const ayar = ayarlariGetir();
+    if (gonderenKadi && Array.isArray(ayar.sessizeAlinanlar) && ayar.sessizeAlinanlar.includes(gonderenKadi)) return;
+    const kod = ayar.bildirimSesi || "varsayilan";
+    if (kod === "sessiz") return;
+    bildirimSesiDurdur();
+    if (kod === "ozel" && ayar.ozelSesData) {
+      window._aktifSesObj = new Audio(ayar.ozelSesData);
+      window._aktifSesObj.play().catch(() => {});
+      return;
+    }
+    const dosyaMap = {
+      melodi1: "/static/melodi1.mp3",
+      melodi2: "/static/melodi2.mp3",
+      melodi3: "/static/melodi3.mp3",
+      horoz: "/static/horoz.mp3",
+      kus: "/static/kus.mp3",
+      koyun: "/static/koyun.mp3"
+    };
+    if (dosyaMap[kod]) {
+      window._aktifSesObj = new Audio(dosyaMap[kod]);
+      window._aktifSesObj.play().catch(() => {});
+    } else {
+      dijitalMelodiCal(kod);
+    }
+  } catch (e) {}
+};
 function ozelBildirimSesiYukle() {
   const inp = document.createElement("input");
   inp.type = "file";
