@@ -39,10 +39,24 @@ self.addEventListener("push", (event) => {
   const bildirimGoster = (async () => {
     const pencereler = await clients.matchAll({ type: "window", includeUncontrolled: true });
     const acikPencereVar = pencereler.some(p => p.visibilityState === "visible" || p.focused);
-    const aktifOdaEslesiyor = _swAktifOda && veri.oda_kodu && String(_swAktifOda) === String(veri.oda_kodu);
-    if (acikPencereVar && aktifOdaEslesiyor) {
+    let kayitliOda = _swAktifOda;
+    let kayitZaman = 0;
+    try {
+      const c = await caches.open("haseha-aktif-oda");
+      const r = await c.match("/aktif-oda");
+      if (r) {
+        const j = await r.json();
+        kayitliOda = j.oda || "";
+        kayitZaman = Number(j.t || 0);
+      }
+    } catch (e) {}
+
+    const guncelKayit = kayitliOda && (Date.now() - kayitZaman < 15000);
+    const ayniOda = guncelKayit && (!veri.oda_kodu || String(kayitliOda) === String(veri.oda_kodu));
+    if (acikPencereVar && ayniOda) {
       return;
     }
+
     return self.registration.showNotification(veri.baslik, {
       body: veri.metin,
       icon: "/static/ikon.png",
@@ -61,6 +75,9 @@ let _swAktifOda = "";
 self.addEventListener("message", (event) => {
   if (event && event.data && event.data.tip === "AKTIF_ODA_DURUM") {
     _swAktifOda = event.data.oda || "";
+    caches.open("haseha-aktif-oda").then(c => {
+      c.put("/aktif-oda", new Response(JSON.stringify({ oda: _swAktifOda, t: Date.now() })));
+    }).catch(() => {});
   }
 });
 
