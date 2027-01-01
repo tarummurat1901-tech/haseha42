@@ -108,21 +108,51 @@ async function davetApkGonder() {
   const secici = document.createElement("input");
   secici.type = "file";
   secici.accept = ".apk,application/vnd.android.package-archive";
-  secici.onchange = async () => {
-    const dosya = secici.files && secici.files[0];
-    if (!dosya) return;
-    const fd = new FormData();
-    fd.append("dosya", dosya);
-    try {
-      const res = await fetch("/api/apk_yukle", { method: "POST", body: fd });
-      const d = await res.json();
-      if (!d.ok) return alert(d.mesaj || "APK yüklenemedi.");
-      await _kurBaglantisiPaylas(d.kur_link || kurLink);
-    } catch (err) {
-      alert("APK sunucuya yüklenirken hata oluştu: " + err.message);
-    }
-  };
-  secici.click();
+    secici.onchange = async () => {
+        const dosya = secici.files && secici.files[0];
+        if (!dosya) return;
+        if (!dosya.name.toLowerCase().endsWith(".apk")) {
+            return alert("Lütfen geçerli bir .apk dosyası seçin.");
+        }
+        const parcaBoyut = 2 * 1024 * 1024; // 2 MB parcalar
+        const toplamParca = Math.max(1, Math.ceil(dosya.size / parcaBoyut));
+        const durumEl = document.createElement("div");
+        durumEl.style.cssText = "position:fixed; bottom:20px; left:50%; transform:translateX(-50%); background:#075e54; color:#fff; padding:10px 18px; border-radius:20px; font-size:13px; font-weight:bold; z-index:999999; box-shadow:0 4px 12px rgba(0,0,0,0.3);";
+        durumEl.textContent = "📦 APK Yükleniyor: %0";
+        document.body.appendChild(durumEl);
+
+        try {
+            let sonSonuc = null;
+            for (let i = 0; i < toplamParca; i++) {
+                const bas = i * parcaBoyut;
+                const son = Math.min(dosya.size, bas + parcaBoyut);
+                const parcaBlob = dosya.slice(bas, son);
+                const fd = new FormData();
+                fd.append("dosya", parcaBlob, dosya.name);
+                fd.append("parca_no", String(i));
+                fd.append("toplam_parca", String(toplamParca));
+
+                const res = await fetch("/api/apk_yukle", { method: "POST", body: fd });
+                const hamText = await res.text();
+                let d;
+                try {
+                    d = JSON.parse(hamText);
+                } catch (parseErr) {
+                    throw new Error(`Sunucu yanıt hatası (HTTP ${res.status})`);
+                }
+                if (!d.ok) throw new Error(d.mesaj || "APK yüklenemedi.");
+                sonSonuc = d;
+                const yuzde = Math.round(((i + 1) / toplamParca) * 100);
+                durumEl.textContent = `📦 APK Yükleniyor: %${yuzde}`;
+            }
+            durumEl.remove();
+            await _kurBaglantisiPaylas((sonSonuc && sonSonuc.kur_link) || kurLink);
+        } catch (err) {
+            durumEl.remove();
+            alert("APK sunucuya yüklenirken hata oluştu: " + err.message);
+        }
+    };
+    secici.click();
 }
 
 async function rehberAktarBaslat() {
