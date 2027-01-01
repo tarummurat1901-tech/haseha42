@@ -885,12 +885,11 @@ async function medyaAciklamaIleGonder(inputId) {
     }
 
     function _tikHtmlGetir(odaObj) {
-        if (!odaObj || !odaObj.son_mesaj || !aktifKul) return "";
-        if ((odaObj.son_gonderen || "").toLowerCase() !== (aktifKul.kadi || "").toLowerCase()) return "";
-        const durum = (odaObj.son_durum || "").toLowerCase();
-        if (durum === "okundu") return `<span style="color:#00a8fc; font-weight:bold; margin-right:4px; font-size:13px;">✓✓</span>`;
-        if (durum === "iletildi") return `<span style="color:#8696a0; font-weight:bold; margin-right:4px; font-size:13px;">✓✓</span>`;
-        return `<span style="color:#8696a0; font-weight:bold; margin-right:4px; font-size:13px;">✓</span>`;
+        if (!odaObj || !odaObj.son_mesaj) return "";
+        const durum = (odaObj.son_durum || "iletildi").toLowerCase();
+        if (durum === "okundu") return `<span style="color:#00a8fc; font-weight:bold; margin-right:5px; font-size:13px; flex-shrink:0;">✓✓</span>`;
+        if (durum === "gonderildi") return `<span style="color:#8696a0; font-weight:bold; margin-right:5px; font-size:13px; flex-shrink:0;">✓</span>`;
+        return `<span style="color:#00a8fc; font-weight:bold; margin-right:5px; font-size:13px; flex-shrink:0;">✓✓</span>`;
     }
 
     function _kisiFotoBul(karsiKadi, baslikAd) {
@@ -906,6 +905,15 @@ async function medyaAciklamaIleGonder(inputId) {
             || "";
     }
 
+    function _kisiCevrimIciMi(karsiKadi) {
+        if (!karsiKadi || typeof tumVeri === "undefined" || !tumVeri) return false;
+        const hedef = karsiKadi.toLowerCase();
+        const aktifler = Array.isArray(tumVeri.aktif_kullanicilar) ? tumVeri.aktif_kullanicilar.map(u => String(u).toLowerCase()) : [];
+        if (aktifler.includes(hedef)) return true;
+        const kisi = Array.isArray(tumVeri.kisiler) ? tumVeri.kisiler.find(k => (k.kadi || "").toLowerCase() === hedef) : null;
+        return Boolean(kisi && (kisi.cevrimici || kisi.aktif));
+    }
+
     function anaListeGorunumGuncelle() {
         const alan = document.getElementById("liste-alani");
         if (!alan || typeof tumVeri === "undefined" || !tumVeri) return;
@@ -913,7 +921,6 @@ async function medyaAciklamaIleGonder(inputId) {
         const odaMap = new Map((tumVeri.odalar || []).map(o => [o.oda_kodu, o]));
 
         alan.querySelectorAll(".oge").forEach(satir => {
-            if (satir.dataset.modernHazir === "1") return;
             const oc = satir.getAttribute("onclick") || "";
             const m = oc.match(/odayaGir\(\s*'([^']+)'\s*,\s*'([^']*)'/);
             if (!m) return;
@@ -930,12 +937,20 @@ async function medyaAciklamaIleGonder(inputId) {
             }
 
             const odaBilgi = odaMap.get(odaKodu) || {};
+            const cevrimIci = karsiKadi ? _kisiCevrimIciMi(karsiKadi) : false;
+            const imza = `${odaBilgi.son_mesaj || ""}|${odaBilgi.son_tarih || ""}|${odaBilgi.son_durum || ""}|${cevrimIci ? 1 : 0}`;
+            if (satir.dataset.modernImza === imza) return;
+
             const temizAd = (typeof rehberIsmiGetir === "function" ? rehberIsmiGetir(odaKodu, hamAd) : hamAd).replace(/^👤\s*/, "").trim();
             const fotoUrl = karsiKadi ? _kisiFotoBul(karsiKadi, temizAd) : "";
             const basHarf = (temizAd || "?").charAt(0).toUpperCase();
-            const avatarHtml = fotoUrl
-                ? `<img src="${fotoUrl}" alt="${temizAd}" style="width:46px; height:46px; border-radius:50%; object-fit:cover; flex-shrink:0; border:1px solid #e0e6ea;">`
-                : `<div style="width:46px; height:46px; border-radius:50%; background:${odaKodu.startsWith("ozel_") ? "#d9f2fa" : "#e2f7cb"}; color:${odaKodu.startsWith("ozel_") ? "#0088cc" : "#075e54"}; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px; flex-shrink:0;">${odaKodu.startsWith("ozel_") ? basHarf : "👥"}</div>`;
+            const icAvatarHtml = fotoUrl
+                ? `<img src="${fotoUrl}" alt="${temizAd}" style="width:46px; height:46px; border-radius:50%; object-fit:cover; border:1px solid #e0e6ea;">`
+                : `<div style="width:46px; height:46px; border-radius:50%; background:${odaKodu.startsWith("ozel_") ? "#d9f2fa" : "#e2f7cb"}; color:${odaKodu.startsWith("ozel_") ? "#0088cc" : "#075e54"}; display:flex; align-items:center; justify-content:center; font-weight:bold; font-size:18px;">${odaKodu.startsWith("ozel_") ? basHarf : "👥"}</div>`;
+            const yesilNoktaHtml = cevrimIci
+                ? `<span title="Çevrim içi" style="position:absolute; right:1px; bottom:1px; width:12px; height:12px; border-radius:50%; background:#25d366; border:2px solid #ffffff; box-shadow:0 0 2px rgba(0,0,0,0.25);"></span>`
+                : "";
+            const avatarHtml = `<div style="position:relative; width:46px; height:46px; flex-shrink:0;">${icAvatarHtml}${yesilNoktaHtml}</div>`;
 
             const tikHtml = _tikHtmlGetir(odaBilgi);
             const alintiMetin = odaBilgi.son_mesaj
@@ -943,7 +958,7 @@ async function medyaAciklamaIleGonder(inputId) {
                 : `<span style="font-style:italic; color:#9aa6ae;">Henüz mesaj yok</span>`;
             const tarihKisa = _tarihKisaFormat(odaBilgi.son_tarih);
 
-            satir.dataset.modernHazir = "1";
+            satir.dataset.modernImza = imza;
             satir.style.cssText = "display:flex; align-items:center; gap:12px; padding:10px 14px; border-bottom:1px solid #f0f2f5; background:#fff; cursor:pointer;";
             satir.innerHTML = `
                 ${avatarHtml}
