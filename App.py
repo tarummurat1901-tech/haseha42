@@ -223,7 +223,7 @@ def veriler():
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
     
-        for o in odalar:
+    for o in odalar:
         c.execute("""
             SELECT *
             FROM mesajlar
