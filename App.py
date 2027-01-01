@@ -203,7 +203,8 @@ def veriler():
         tr_zaman = (datetime.utcnow() + timedelta(hours=3)).strftime("%d.%m.%Y %H:%M")
         c.execute("UPDATE kullanicilar SET son_gorulme=%s WHERE LOWER(kullanici_adi)=%s", (tr_zaman, kadi))
         conn.commit()
-    c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
+        c.execute("CREATE TABLE IF NOT EXISTS gizli_kisiler (kadi TEXT, hedef_kadi TEXT, PRIMARY KEY (kadi, hedef_kadi))")
+    conn.commit()
     c.execute("SELECT hedef_kadi FROM gizli_kisiler WHERE kadi=%s", (kadi,))
     gizli_set = {r[0].lower() for r in c.fetchall() if r[0]}
     c.execute("SELECT kullanici_adi, gorunen_ad, unvan, telefon, COALESCE(son_gorulme, '') FROM kullanicilar WHERE kullanici_adi != %s ORDER BY gorunen_ad ASC", (kadi,))
@@ -223,6 +224,8 @@ def veriler():
     for (okod,) in c.fetchall():
         parcalar = [p for p in okod.replace("ozel_", "", 1).split("_") if p != kadi]
         karsi_kadi = parcalar[0] if parcalar else ""
+        if karsi_kadi.lower() in gizli_set:
+            continue
         karsi_ad = ad_map.get(karsi_kadi, karsi_kadi)
         odalar.append({"oda_kodu": okod, "oda_adi": f"👤 {karsi_ad}", "tur": "ozel", "kilitli": False})
 
