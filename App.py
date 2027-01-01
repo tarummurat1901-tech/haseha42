@@ -736,6 +736,8 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
     conn.close()
 
     for kadi_alici, ab_json in aboneler:
+        if _kullanici_odada_mi(kadi_alici, oda):
+            continue
         try:
             veri = json.dumps({"baslik": f"💬 {etiket}", "metin": icerik or f"📎 {dosya_adi}", "oda_kodu": oda, "oda_adi": etiket, "alici_kadi": kadi_alici})
             webpush(subscription_info=json.loads(ab_json), data=veri, vapid_private_key=anahtarlar["vapid_private"], vapid_claims={"sub": "mailto:destek@haseha.app"})
@@ -743,6 +745,8 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
             print("PUSH HATASI:", kadi_alici, e)
     if firebase_admin._apps:
         for kadi_alici, tok in fcm_kayitlar:
+            if _kullanici_odada_mi(kadi_alici, oda):
+                continue
             try:
                 fcm_msg = messaging.Message(
                     data={
@@ -758,6 +762,28 @@ def push_bildirim_at(oda, gonderen_kadi, etiket, icerik, dosya_adi):
                 messaging.send(fcm_msg)
             except Exception as e:
                 print("FCM MESAJ HATASI:", kadi_alici, e)
+
+_aktif_odalar = {}
+
+def _kullanici_odada_mi(kadi_alici, oda_kodu):
+    kayit = _aktif_odalar.get(str(kadi_alici or "").strip().lower())
+    if not kayit:
+        return False
+    if datetime.now().timestamp() - kayit.get("ts", 0) > 8:
+        return False
+    return str(kayit.get("oda", "")) == str(oda_kodu or "")
+
+@app.route("/api/aktif_oda_bildir", methods=["POST"])
+def aktif_oda_bildir():
+    d = request.json or {}
+    kadi = str(d.get("kadi", "")).strip().lower()
+    oda = str(d.get("oda_kodu", "")).strip()
+    if kadi:
+        if oda:
+            _aktif_odalar[kadi] = {"oda": oda, "ts": datetime.now().timestamp()}
+        else:
+            _aktif_odalar.pop(kadi, None)
+    return jsonify({"ok": True})
 
 @app.route("/api/fcm_kaydet", methods=["POST"])
 def fcm_kaydet():
