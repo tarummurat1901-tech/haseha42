@@ -263,19 +263,25 @@ function kisileriFiltrele(aranan) {
   }
   html += `</div>`;
 
-  if (kullanmayanlar.length > 0) {
-    html += `<div style="padding:10px 14px; background:#fff8e1; border-bottom:1px solid #ffe082; color:#e65100; font-size:13px; font-weight:bold; margin-top:6px;">📩 Henuz Kullanmayanlar - SMS Davet (${kullanmayanlar.length})</div>`;
-    kullanmayanlar.forEach(k => {
-      html += `
-        <div class="oge">
-          <div style="flex:1;">
-            <div style="font-weight:500;">${k.gorunen_ad}</div>
-            <div style="font-size:12px; color:#777;">0${k.telefon}</div>
-          </div>
-          <button onclick="smsDavetGonder('${k.telefon}')" style="width:auto; background:#075e54; padding:7px 12px; margin:0; font-size:12px;">💬 SMS Davet</button>
-        </div>`;
-    });
-  }
+    if (kullanmayanlar.length > 0) {
+        html += `<div style="padding:10px 14px; background:#fff8e1; border-bottom:1px solid #ffe082; color:#e65100; font-size:13px; font-weight:bold; margin-top:6px;">📩 Henüz Kullanmayanlar - Basılı Tutarak Davet Et (${kullanmayanlar.length})</div>`;
+        kullanmayanlar.forEach(k => {
+            const guvenliAd = (k.gorunen_ad || "Rehber Kişisi").replace(/'/g, "\\'");
+            html += `
+                <div class="oge" style="user-select:none; cursor:pointer;"
+                     oncontextmenu="event.preventDefault(); davetSecenekPencereAc('${k.telefon}', '${guvenliAd}')"
+                     ontouchstart="window._davetBasiliTimer = setTimeout(() => davetSecenekPencereAc('${k.telefon}', '${guvenliAd}'), 550)"
+                     ontouchend="clearTimeout(window._davetBasiliTimer)"
+                     ontouchmove="clearTimeout(window._davetBasiliTimer)"
+                     onclick="davetSecenekPencereAc('${k.telefon}', '${guvenliAd}')">
+                    <div style="flex:1;">
+                        <div style="font-weight:500;">${k.gorunen_ad}</div>
+                        <div style="font-size:12px; color:#777;">0${k.telefon} <span style="color:#e65100; font-size:11px;">(Davet için dokun / basılı tut)</span></div>
+                    </div>
+                    <span style="background:#075e54; color:#fff; padding:6px 11px; border-radius:8px; font-size:12px; font-weight:bold;">Davet Et</span>
+                </div>`;
+        });
+    }
 
   listeKutu.innerHTML = html;
 }
