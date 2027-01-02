@@ -122,6 +122,146 @@ function konferansYoneticiIslem(hedefKadi, eylem) {
     _konferansKontrolleriGuncelle();
     return;
   }
+  if (eylem === "cikar" && _konferansYoneticiMi()) {
+    if (ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        tip: "konferans_yonetici_komut",
+        cagri_id: aktifAramaId || "",
+        oda_kodu: aktifOda || "",
+        gonderen_kadi: aktifKul.kadi,
+        hedef_kadi: hedefKadi,
+        eylem: "cikar"
+      }));
+    }
+    if (peerMap[hedefKadi]) {
+      try { peerMap[hedefKadi].close(); } catch (e) {}
+      delete peerMap[hedefKadi];
+    }
+    document.getElementById(`vid-kutu-${hedefKadi}`)?.remove();
+    document.getElementById(`ses-kutu-${hedefKadi}`)?.remove();
+    _konferansSiradanCikar(hedefKadi);
+  }
+}
+
+function _konferansOrtakOdayaGec(hedefOda) {
+  if (!hedefOda) return;
+  aktifOda = hedefOda;
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ tip: "katil", oda_kodu: hedefOda }));
+  }
+}
+
+function _konferansKesifBaslat() {
+  if (window._konferansKesifTimer) clearInterval(window._konferansKesifTimer);
+  const yayinYap = () => {
+    if (!aktifKul || !aktifOda || !ws || ws.readyState !== WebSocket.OPEN) return;
+    if (document.getElementById("modal-aktif-gorusme")?.classList.contains("gizli")) {
+      clearInterval(window._konferansKesifTimer);
+      window._konferansKesifTimer = null;
+      return;
+    }
+    const benimEtiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    _konferansSirayaEkle(aktifKul.kadi, benimEtiket);
+    ws.send(JSON.stringify({
+      tip: "konferans_durum_yayin",
+      cagri_id: aktifAramaId || "",
+      oda_kodu: aktifOda,
+      gonderen_kadi: aktifKul.kadi,
+      gonderen_etiket: benimEtiket,
+      yonetici: window._konferansYonetici || aktifKul.kadi,
+      katilim_sirasi: window._katilimSirasi,
+      etiketler: window._katilimciEtiketleri,
+      tur: aktifAramaTur || "goruntulu"
+    }));
+    _konferansKontrolleriGuncelle();
+  };
+  yayinYap();
+  window._konferansKesifTimer = setInterval(yayinYap, 3000);
+}
+
+function gorusmeyeKisiEkleAc() {
+  const liste = document.getElementById("davet-kisi-listesi");
+  const modal = document.getElementById("modal-gorusme-davet");
+  if (!liste || !modal) return;
+  liste.innerHTML = "";
+  const mevcutKatilimcilar = new Set(Object.keys(peerMap || {}).map(k => k.toLowerCase()));
+  if (aktifKul && aktifKul.kadi) mevcutKatilimcilar.add(aktifKul.kadi.toLowerCase());
+
+  const kisiler = (typeof tumVeri !== "undefined" && tumVeri && Array.isArray(tumVeri.kisiler)) ? tumVeri.kisiler : [];
+  kisiler.forEach(k => {
+    if (!k.kadi || mevcutKatilimcilar.has(k.kadi.toLowerCase())) return;
+    const ad = k.gorunen_ad || k.ad || k.kadi;
+    liste.innerHTML += `<div class="oge" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;"><span>👤 ${ad}</span><button type="button" onclick="gorusmeyeKisiDavetEt('${k.kadi}')" style="width:auto;margin:0;padding:6px 14px;background:#128c7e;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;">Ekle</button></div>`;
+  });
+
+  if (!liste.innerHTML) {
+    liste.innerHTML = `<div style="padding:12px; color:#666; font-size:13px;">Eklenecek başka kişi bulunamadı.</div>`;
+  }
+  modal.style.zIndex = "999999";
+  modal.classList.remove("gizli");
+}
+
+function gorusmeyeKisiDavetEt(hedefKadi) {
+  document.getElementById("modal-gorusme-davet")?.classList.add("gizli");
+  if (!hedefKadi || !aktifKul) return;
+
+  if (!aktifAramaId) aktifAramaId = "cagri_" + Date.now();
+  const konferansOda = (aktifOda && aktifOda.startsWith("konf_")) ? aktifOda : ("konf_" + aktifAramaId);
+  const eskiOda = aktifOda;
+
+  const benimEtiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+  if (!window._konferansYonetici) {
+    window._konferansYonetici = aktifKul.kadi;
+    _konferansSirayaEkle(aktifKul.kadi, benimEtiket);
+    Object.keys(peerMap || {}).forEach(k => _konferansSirayaEkle(k, window._katilimciEtiketleri[k.toLowerCase()] || k));
+  }
+
+  if (ws && ws.readyState === WebSocket.OPEN) {
+    if (eskiOda && eskiOda !== konferansOda) {
+      ws.send(JSON.stringify({
+        tip: "konferans_oda_gecis",
+        cagri_id: aktifAramaId,
+        oda_kodu: eskiOda,
+        yeni_oda: konferansOda,
+        yonetici: window._konferansYonetici,
+        katilim_sirasi: window._katilimSirasi,
+        etiketler: window._katilimciEtiketleri
+      }));
+    }
+    _konferansOrtakOdayaGec(konferansOda);
+    _konferansKesifBaslat();
+
+    ws.send(JSON.stringify({
+      tip: "arama_istegi",
+      cagri_id: aktifAramaId,
+      oda_kodu: konferansOda,
+      tur: aktifAramaTur || "goruntulu",
+      arayan_kadi: aktifKul.kadi,
+      arayan_etiket: benimEtiket,
+      hedef_kadi: hedefKadi
+    }));
+    alert("Davet gönderildi, kişi cevapladığında görüşmeye eklenecek.");
+  } else {
+    alert("Sunucu bağlantısı aktif değil, lütfen tekrar deneyin.");
+  }
+}
+
+setInterval(() => {
+  const modal = document.getElementById("modal-aktif-gorusme");
+  if (!modal || modal.classList.contains("gizli") || typeof aktifKul === "undefined" || !aktifKul) return;
+
+  const peers = Object.keys(peerMap || {});
+  if (peers.length > 0) {
+    const benimEtiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    _konferansSirayaEkle(aktifKul.kadi, benimEtiket);
+    peers.forEach(k => _konferansSirayaEkle(k, window._katilimciEtiketleri[k.toLowerCase()] || k));
+    if (!window._konferansYonetici) {
+      window._konferansYonetici = window._katilimSirasi[0] || aktifKul.kadi;
+    }
+    _konferansKontrolleriGuncelle();
+  }
+}, 1000);
+  
 (function konferansCokluBaglantiDinle() {
   const _orjWebrtcSinyalGeldi = window.webrtcSinyalGeldi;
   if (typeof _orjWebrtcSinyalGeldi !== "function") return;
