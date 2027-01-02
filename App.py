@@ -620,12 +620,12 @@ def websocket_baglanti(ws):
                             istemci.send(paket)
                         except Exception:
                             pass
-            elif veri.get("tip") in (
-                "arama_istegi", "arama_kabul", "arama_red", "arama_bitti",
-                "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice",
-                "konferans_durum_yayin", "konferans_oda_gecis",
-                "konferans_yonetici_devir", "konferans_yonetici_komut"
-            ):
+                    elif veri.get("tip") in (
+                        "arama_istegi", "arama_kabul", "arama_red", "arama_bitti",
+                        "arama_davet", "webrtc_teklif", "webrtc_cevap", "webrtc_ice",
+                        "konferans_durum_yayin", "konferans_oda_gecis",
+                        "konferans_yonetici_devir", "konferans_yonetici_komut"
+                    ):
                 hedef_kadi = veri.get("hedef_kadi", "")
                 oda = veri.get("oda_kodu", "")
                 tip = veri.get("tip")
