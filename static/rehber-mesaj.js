@@ -1261,35 +1261,30 @@ async function medyaAciklamaIleGonder(inputId) {
 
     setInterval(_yeniMesajSesKontrol, 1500);
 })();
-// Sohbet odasında dosya ekleme ve sağ üst üç nokta menülerinin boş alana tıklanınca kapanması
+// Sohbet odasında dosya ekleme (atac-menu-panel) ve sağ üst üç nokta (sohbet-ust-menu) menülerinin boş alana tıklanınca kapanması
 (function acilirMenulerDisTiklamaKapat() {
   function menuleriKapat(e) {
     const hedef = e.target;
     if (!hedef) return;
 
-    const acikMenuler = [
-      document.getElementById("ek-menu"),
-      document.getElementById("dosya-menu"),
-      document.getElementById("oda-menu"),
-      document.getElementById("sohbet-menu"),
-      document.getElementById("menu-oda-secenekleri")
-    ].filter(Boolean);
+    const ustMenu = document.getElementById("sohbet-ust-menu");
+    if (ustMenu && !ustMenu.classList.contains("gizli")) {
+      const ustTetik = hedef.closest("[onclick*='sohbet-ust-menu']");
+      if (!ustMenu.contains(hedef) && !ustTetik) {
+        ustMenu.classList.add("gizli");
+      }
+    }
 
-    acikMenuler.forEach(menu => {
-      if (menu.classList.contains("gizli") || menu.style.display === "none") return;
-      if (menu.contains(hedef)) return;
-      const tetikBtn = hedef.closest("button, [onclick]");
-      if (tetikBtn) {
-        const olay = (tetikBtn.getAttribute("onclick") || "") + " " + (tetikBtn.id || "");
-        if (/ek|dosya|menu|secenek|ucnokta|sohbet/i.test(olay)) return;
+    const atacMenu = document.getElementById("atac-menu-panel");
+    if (atacMenu && !atacMenu.classList.contains("gizli")) {
+      const atacTetik = hedef.closest("[onclick*='atac-menu-panel']");
+      if (!atacMenu.contains(hedef) && !atacTetik) {
+        atacMenu.classList.add("gizli");
       }
-      menu.classList.add("gizli");
-      if (menu.style.display && menu.style.display !== "none") {
-        menu.style.display = "none";
-      }
-    });
+    }
   }
 
   document.addEventListener("click", menuleriKapat, true);
   document.addEventListener("touchstart", menuleriKapat, { capture: true, passive: true });
 })();
+
