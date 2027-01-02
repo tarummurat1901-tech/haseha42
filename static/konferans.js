@@ -109,6 +109,17 @@ function konferansYoneticiIslem(hedefKadi, eylem) {
     const aud = document.getElementById(`aud-${hedefKadi}`);
     if (vid) vid.muted = yeniDurum;
     if (aud) aud.muted = yeniDurum;
+    if (_konferansYoneticiMi() && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        tip: "konferans_yonetici_komut",
+        cagri_id: aktifAramaId || "",
+        oda_kodu: aktifOda || "",
+        gonderen_kadi: aktifKul.kadi,
+        hedef_kadi: hedefKadi,
+        eylem: "ses",
+        durum: yeniDurum
+      }));
+    }
     _konferansKontrolleriGuncelle();
     return;
   }
@@ -119,9 +130,21 @@ function konferansYoneticiIslem(hedefKadi, eylem) {
     window._yerelGizlenenler[key] = yeniDurum;
     const vid = document.getElementById(`vid-${hedefKadi}`);
     if (vid) vid.style.opacity = yeniDurum ? "0" : "1";
+    if (_konferansYoneticiMi() && ws && ws.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({
+        tip: "konferans_yonetici_komut",
+        cagri_id: aktifAramaId || "",
+        oda_kodu: aktifOda || "",
+        gonderen_kadi: aktifKul.kadi,
+        hedef_kadi: hedefKadi,
+        eylem: "kamera",
+        durum: yeniDurum
+      }));
+    }
     _konferansKontrolleriGuncelle();
     return;
   }
+
   if (eylem === "cikar" && _konferansYoneticiMi()) {
     if (ws && ws.readyState === WebSocket.OPEN) {
       ws.send(JSON.stringify({
@@ -297,7 +320,23 @@ setInterval(() => {
 
     if (m.tip === "konferans_yonetici_komut") {
       if (m.hedef_kadi && m.hedef_kadi.toLowerCase() === aktifKul.kadi.toLowerCase()) {
-        if (m.eylem === "cikar" && typeof gorusmeyiBitir === "function") {
+        if (m.eylem === "ses" && typeof yerelAkis !== "undefined" && yerelAkis) {
+          const kapali = Boolean(m.durum);
+          yerelAkis.getAudioTracks().forEach(t => { t.enabled = !kapali; });
+          const mikBtn = document.getElementById("btn-mikrofon");
+          if (mikBtn) {
+            mikBtn.style.background = kapali ? "#c62828" : "#37474f";
+            mikBtn.innerText = kapali ? "🔇" : "🎤";
+          }
+        } else if (m.eylem === "kamera" && typeof yerelAkis !== "undefined" && yerelAkis) {
+          const kapali = Boolean(m.durum);
+          yerelAkis.getVideoTracks().forEach(t => { t.enabled = !kapali; });
+          const kamBtn = document.getElementById("btn-kamera");
+          if (kamBtn) {
+            kamBtn.style.background = kapali ? "#c62828" : "#37474f";
+            kamBtn.innerText = kapali ? "🚫" : "📷";
+          }
+        } else if (m.eylem === "cikar" && typeof gorusmeyiBitir === "function") {
           alert("Konferans yöneticisi sizi görüşmeden çıkardı.");
           gorusmeyiBitir(true);
         }
