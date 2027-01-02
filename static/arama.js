@@ -524,6 +524,49 @@ async function kameraYonDegistir() {
       yerelVid.style.transform = aktifKameraYon === "user" ? "scaleX(-1)" : "none";
       yerelVid.play().catch(() => {});
     }
+// Otomatik Yönetici Atama, Modal Üst Katman ve Canlı Kart Kontrol Döngüsü
+setInterval(() => {
+  const modal = document.getElementById("modal-aktif-gorusme");
+  if (!modal || modal.classList.contains("gizli") || typeof aktifKul === "undefined" || !aktifKul) return;
+
+  const davetModal = document.getElementById("modal-gorusme-davet");
+  if (davetModal && !davetModal.classList.contains("gizli")) {
+    davetModal.style.zIndex = "999999";
+  }
+
+  const peers = Object.keys(peerMap || {});
+  if (peers.length > 0) {
+    const benimEtiket = aktifKul.unvan ? `${aktifKul.gorunen_ad} (${aktifKul.unvan})` : aktifKul.gorunen_ad;
+    _konferansSirayaEkle(aktifKul.kadi, benimEtiket);
+    peers.forEach(k => _konferansSirayaEkle(k, window._katilimciEtiketleri[k.toLowerCase()] || k));
+    if (!window._konferansYonetici) {
+      window._konferansYonetici = window._katilimSirasi[0] || aktifKul.kadi;
+    }
+    _konferansKontrolleriGuncelle();
+  }
+}, 1000);
+
+window.gorusmeyeKisiEkleAc = function() {
+  const liste = document.getElementById("davet-kisi-listesi");
+  const modal = document.getElementById("modal-gorusme-davet");
+  if (!liste || !modal) return;
+  liste.innerHTML = "";
+  const mevcutKatilimcilar = new Set(Object.keys(peerMap || {}).map(k => k.toLowerCase()));
+  if (aktifKul && aktifKul.kadi) mevcutKatilimcilar.add(aktifKul.kadi.toLowerCase());
+
+  const kisiler = (typeof tumVeri !== "undefined" && tumVeri && Array.isArray(tumVeri.kisiler)) ? tumVeri.kisiler : [];
+  kisiler.forEach(k => {
+    if (!k.kadi || mevcutKatilimcilar.has(k.kadi.toLowerCase())) return;
+    const ad = k.gorunen_ad || k.ad || k.kadi;
+    liste.innerHTML += `<div class="oge" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;"><span>👤 ${ad}</span><button type="button" onclick="gorusmeyeKisiDavetEt('${k.kadi}')" style="width:auto;margin:0;padding:6px 14px;background:#128c7e;color:#fff;border:none;border-radius:6px;font-size:13px;cursor:pointer;">Ekle</button></div>`;
+  });
+
+  if (!liste.innerHTML) {
+    liste.innerHTML = `<div style="padding:12px; color:#666; font-size:13px;">Eklenecek başka kişi bulunamadı.</div>`;
+  }
+  modal.style.zIndex = "999999";
+  modal.classList.remove("gizli");
+};
 
     Object.values(peerMap).forEach(pc => {
       const sender = pc.getSenders().find(s => s.track && s.track.kind === "video");
